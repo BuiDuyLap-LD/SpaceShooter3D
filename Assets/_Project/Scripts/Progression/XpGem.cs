@@ -37,6 +37,7 @@ namespace SpaceShooter3D.Progression
                     {
                         GameLoop.Instance?.AddXp(xpValue);
                         GameLoop.Instance?.AddScore(10);
+                        SpaceAudio.Instance?.PlayPickup();
                         Destroy(gameObject);
                     }
                     return;

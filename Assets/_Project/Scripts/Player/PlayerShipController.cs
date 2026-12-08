@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using SpaceShooter3D.Combat;
 using SpaceShooter3D.Core;
+using SpaceShooter3D.VFX;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -160,6 +161,7 @@ namespace SpaceShooter3D.Player
             // Twin center cannons
             SpawnBullet(transform.position + new Vector3(-0.28f, 0f, 0.7f), Vector3.forward * bulletSpeed, dmg);
             SpawnBullet(transform.position + new Vector3(0.28f, 0f, 0.7f), Vector3.forward * bulletSpeed, dmg);
+            SpaceAudio.Instance?.PlayLaser();
 
             // Optional angled spread streams from upgrades
             for (int i = 1; i <= ExtraSpreadStreams; i++)
@@ -218,7 +220,7 @@ namespace SpaceShooter3D.Player
         private void SpawnBullet(Vector3 pos, Vector3 vel, float dmg)
         {
             GameObject go = Instantiate(playerBulletPrefab, pos, Quaternion.LookRotation(vel, Vector3.up));
-            var proj = go.GetComponent<Projectile>();
+            var proj = go.GetComponent<SpaceShooter3D.Combat.Projectile>();
             if (proj != null)
                 proj.Initialize(vel, dmg, true);
         }
@@ -229,9 +231,11 @@ namespace SpaceShooter3D.Player
             if (GameLoop.Instance == null || GameLoop.Instance.State != RunState.Running) return false;
 
             _nextEmpTime = Time.time + empCooldown;
+            CombatVfx.SpawnEmpRing(transform.position, this);
+            SpaceAudio.Instance?.PlayEmp();
 
             // Clear enemy projectiles
-            var bullets = FindObjectsByType<Projectile>(FindObjectsSortMode.None);
+            var bullets = FindObjectsByType<SpaceShooter3D.Combat.Projectile>(FindObjectsSortMode.None);
             foreach (var b in bullets)
             {
                 if (!b.IsPlayerOwned)

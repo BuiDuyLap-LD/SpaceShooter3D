@@ -32,6 +32,9 @@ namespace SpaceShooter3D.UI
         private GameObject _startPanel;
         private GameObject _levelUpPanel;
         private GameObject _endPanel;
+        private GameObject _bossBanner;
+        private TMP_Text _bossBannerText;
+        private float _bossBannerTimer;
         private TMP_Text _endTitle;
         private TMP_Text _endScore;
 
@@ -99,7 +102,15 @@ namespace SpaceShooter3D.UI
 
             if (GameLoop.Instance != null && GameLoop.Instance.BossActive)
             {
-                if (_boss == null) _boss = FindFirstObjectByType<BossController>();
+                if (_boss == null)
+                {
+                    _boss = FindFirstObjectByType<BossController>();
+                    if (_boss != null)
+                    {
+                        _boss.PhaseChanged += OnBossPhaseChanged;
+                        ShowBossBanner("INVASION MOTHERSHIP APPROACHING!");
+                    }
+                }
                 if (_boss != null && _boss.Health != null)
                 {
                     _bossBarRoot.SetActive(true);
@@ -109,6 +120,13 @@ namespace SpaceShooter3D.UI
             else if (_bossBarRoot != null)
             {
                 _bossBarRoot.SetActive(false);
+            }
+
+            if (_bossBanner != null && _bossBanner.activeSelf)
+            {
+                _bossBannerTimer -= Time.deltaTime;
+                if (_bossBannerTimer <= 0f)
+                    _bossBanner.SetActive(false);
             }
         }
 
@@ -132,6 +150,20 @@ namespace SpaceShooter3D.UI
                 _waveText.text = GameLoop.Instance != null && GameLoop.Instance.BossActive ? "BOSS: MOTHERSHIP" : $"WAVE {wave}/{total}";
         }
 
+        private void OnBossPhaseChanged(bool phaseTwo)
+        {
+            if (phaseTwo)
+                ShowBossBanner("INVASION MOTHERSHIP: Core... exposed...");
+        }
+
+        private void ShowBossBanner(string message)
+        {
+            if (_bossBanner == null || _bossBannerText == null) return;
+            _bossBannerText.text = message;
+            _bossBanner.SetActive(true);
+            _bossBannerTimer = 3.0f;
+        }
+
         private void OnStateChanged(RunState state)
         {
             _startPanel.SetActive(state == RunState.Ready);
@@ -140,6 +172,7 @@ namespace SpaceShooter3D.UI
 
             if (state == RunState.LevelUp && _upgrades != null)
             {
+                SpaceAudio.Instance?.PlayLevelUp();
                 _upgrades.RollChoices();
                 RefreshChoices();
             }
@@ -191,6 +224,11 @@ namespace SpaceShooter3D.UI
             _bossBarRoot = CreatePanel("BossBarRoot", transform, new Vector2(0.15f, 1f), new Vector2(0.85f, 1f), new Vector2(0f, -210f), new Vector2(0f, -165f), new Color(0.15f, 0.04f, 0.12f, 0.85f));
             _bossBar = CreateBar("BossBar", _bossBarRoot.transform, new Vector2(16, -22), new Vector2(720, 22), Palette.BossAccent);
             _bossBarRoot.SetActive(false);
+
+            // Boss dialogue / warning toast
+            _bossBanner = CreatePanel("BossBanner", transform, new Vector2(0.1f, 0f), new Vector2(0.9f, 0f), new Vector2(0f, 220f), new Vector2(0f, 300f), new Color(0.08f, 0.04f, 0.14f, 0.90f));
+            _bossBannerText = CreateCenteredLabel("BossBannerText", _bossBanner.transform, Vector2.zero, new Vector2(800, 64), "", 26, Palette.GoldAccent);
+            _bossBanner.SetActive(false);
 
             // EMP Button bottom right
             _empButton = CreateButton("EmpButton", transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-115f, 115f), new Vector2(150f, 150f), Palette.HullSecondary, out _empText);

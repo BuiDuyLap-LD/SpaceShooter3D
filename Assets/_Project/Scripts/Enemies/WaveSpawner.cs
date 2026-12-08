@@ -15,10 +15,11 @@ namespace SpaceShooter3D.Enemies
         [SerializeField] private GameObject bossPrefab;
         [SerializeField] private GameObject enemyBulletPrefab;
         [SerializeField] private GameObject xpGemPrefab;
+        [SerializeField] private GameObject coinPrefab;
 
         private bool _started;
 
-        public void SetPrefabs(GameObject scout, GameObject striker, GameObject heavy, GameObject boss, GameObject bullet, GameObject xp)
+        public void SetPrefabs(GameObject scout, GameObject striker, GameObject heavy, GameObject boss, GameObject bullet, GameObject xp, GameObject coin = null)
         {
             scoutPrefab = scout;
             strikerPrefab = striker;
@@ -26,6 +27,7 @@ namespace SpaceShooter3D.Enemies
             bossPrefab = boss;
             enemyBulletPrefab = bullet;
             xpGemPrefab = xp;
+            coinPrefab = coin;
         }
 
         private void Start()
@@ -51,43 +53,46 @@ namespace SpaceShooter3D.Enemies
 
         private IEnumerator RunWaves()
         {
-            // Wave 1: Scouts
+            // Wave 1: V-formation & line Scouts
             GameLoop.Instance?.SetWave(1, 3, false);
-            for (int i = 0; i < 6; i++)
+            float[] vOffsets = { 0f, -1.6f, 1.6f, -3.2f, 3.2f };
+            for (int i = 0; i < vOffsets.Length; i++)
             {
                 yield return WaitWhilePaused();
-                SpawnEnemy(scoutPrefab, EnemyArchetype.Scout, Random.Range(-4.5f, 4.5f), 1f);
-                yield return new WaitForSeconds(1.1f);
-            }
-            yield return new WaitForSeconds(2.0f);
-
-            // Wave 2: Scouts + Strikers
-            GameLoop.Instance?.SetWave(2, 3, false);
-            for (int i = 0; i < 7; i++)
-            {
-                yield return WaitWhilePaused();
-                bool isStriker = i % 2 == 1;
-                SpawnEnemy(isStriker ? strikerPrefab : scoutPrefab,
-                    isStriker ? EnemyArchetype.Striker : EnemyArchetype.Scout,
-                    Random.Range(-4.5f, 4.5f), 1.15f);
-                yield return new WaitForSeconds(1.0f);
-            }
-            yield return new WaitForSeconds(2.2f);
-
-            // Wave 3: Heavy + Strikers
-            GameLoop.Instance?.SetWave(3, 3, false);
-            SpawnEnemy(heavyPrefab, EnemyArchetype.Heavy, -2.5f, 1.2f);
-            SpawnEnemy(heavyPrefab, EnemyArchetype.Heavy, 2.5f, 1.2f);
-            for (int i = 0; i < 5; i++)
-            {
-                yield return WaitWhilePaused();
-                SpawnEnemy(strikerPrefab, EnemyArchetype.Striker, Random.Range(-4.5f, 4.5f), 1.25f);
-                yield return new WaitForSeconds(1.1f);
+                SpawnEnemy(scoutPrefab, EnemyArchetype.Scout, vOffsets[i], 1f);
+                yield return new WaitForSeconds(0.45f);
             }
             yield return new WaitForSeconds(2.5f);
 
-            // Boss Wave
+            // Wave 2: Twin Strikers + Scout flankers
+            GameLoop.Instance?.SetWave(2, 3, false);
+            SpawnEnemy(strikerPrefab, EnemyArchetype.Striker, -2.8f, 1.1f);
+            SpawnEnemy(strikerPrefab, EnemyArchetype.Striker, 2.8f, 1.1f);
+            yield return new WaitForSeconds(1.2f);
+            for (int i = 0; i < 4; i++)
+            {
+                yield return WaitWhilePaused();
+                SpawnEnemy(scoutPrefab, EnemyArchetype.Scout, Random.Range(-4.2f, 4.2f), 1.15f);
+                yield return new WaitForSeconds(0.85f);
+            }
+            yield return new WaitForSeconds(2.4f);
+
+            // Wave 3: Heavy Cruisers + Striker Escort
+            GameLoop.Instance?.SetWave(3, 3, false);
+            SpawnEnemy(heavyPrefab, EnemyArchetype.Heavy, -2.5f, 1.2f);
+            SpawnEnemy(heavyPrefab, EnemyArchetype.Heavy, 2.5f, 1.2f);
+            yield return new WaitForSeconds(1.4f);
+            for (int i = 0; i < 4; i++)
+            {
+                yield return WaitWhilePaused();
+                SpawnEnemy(strikerPrefab, EnemyArchetype.Striker, Random.Range(-4.0f, 4.0f), 1.25f);
+                yield return new WaitForSeconds(1.0f);
+            }
+            yield return new WaitForSeconds(2.8f);
+
+            // Boss Warning & Spawn
             yield return WaitWhilePaused();
+            SpaceAudio.Instance?.PlayWarning();
             GameLoop.Instance?.SetWave(3, 3, true);
             if (bossPrefab != null)
             {
@@ -112,7 +117,7 @@ namespace SpaceShooter3D.Enemies
             GameObject go = Instantiate(prefab, new Vector3(x, 0f, 10.5f), Quaternion.identity);
             var ctrl = go.GetComponent<EnemyController>();
             if (ctrl != null)
-                ctrl.Configure(type, enemyBulletPrefab, xpGemPrefab, hpScale);
+                ctrl.Configure(type, enemyBulletPrefab, xpGemPrefab, coinPrefab, hpScale);
         }
     }
 }

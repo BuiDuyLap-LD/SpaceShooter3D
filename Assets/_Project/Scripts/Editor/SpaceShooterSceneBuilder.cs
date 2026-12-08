@@ -37,11 +37,13 @@ namespace SpaceShooter3D.Editor
             Material bossMat = CreateMat("Assets/_Project/Art/Materials/M_BossHull.mat", litShader, Palette.BossAccent, true, 1.2f);
             Material bulletMat = CreateMat("Assets/_Project/Art/Materials/M_EnemyBullet.mat", unlitShader, Palette.DangerBullet, true, 2.2f);
             Material xpMat = CreateMat("Assets/_Project/Art/Materials/M_XpGem.mat", unlitShader, Palette.XpGem, true, 2.0f);
+            Material coinMat = CreateMat("Assets/_Project/Art/Materials/M_GoldCoin.mat", unlitShader, Palette.GoldAccent, true, 1.8f);
 
             // 3. Create Prefabs (Model-Swap-Ready: root = logic+collider, VisualModel = swappable 3D mesh)
             GameObject playerBulletPrefab = BuildProjectilePrefab("Assets/_Project/Prefabs/Projectiles/PF_PlayerLaser.prefab", laserMat, new Vector3(0.14f, 0.14f, 0.7f), 0.25f);
             GameObject enemyBulletPrefab = BuildProjectilePrefab("Assets/_Project/Prefabs/Projectiles/PF_EnemyBullet.prefab", bulletMat, new Vector3(0.32f, 0.32f, 0.32f), 0.22f, true);
             GameObject xpGemPrefab = BuildXpGemPrefab("Assets/_Project/Prefabs/Drops/PF_XpGem.prefab", xpMat);
+            GameObject coinPrefab = BuildCoinPrefab("Assets/_Project/Prefabs/Drops/PF_GoldCoin.prefab", coinMat);
             GameObject dronePrefab = BuildDronePrefab("Assets/_Project/Prefabs/Player/PF_AttackDrone.prefab", hullMat, laserMat);
 
             GameObject playerPrefab = BuildPlayerPrefab("Assets/_Project/Prefabs/Player/PF_PlayerShip.prefab", hullMat, trimMat, laserMat, playerBulletPrefab, dronePrefab);
@@ -109,13 +111,14 @@ namespace SpaceShooter3D.Editor
             // Core Systems
             GameObject sysObj = new GameObject("GameSystems");
             sysObj.AddComponent<GameLoop>();
+            sysObj.AddComponent<SpaceAudio>();
             sysObj.AddComponent<UpgradeSystem>();
             var spawner = sysObj.AddComponent<WaveSpawner>();
-            spawner.SetPrefabs(scoutPrefab, strikerPrefab, heavyPrefab, bossPrefab, enemyBulletPrefab, xpGemPrefab);
+            spawner.SetPrefabs(scoutPrefab, strikerPrefab, heavyPrefab, bossPrefab, enemyBulletPrefab, xpGemPrefab, coinPrefab);
 
-            // Space Backdrop
-            GameObject bgObj = new GameObject("SpaceBackdrop");
-            bgObj.AddComponent<SpaceBackdrop>();
+            // Space Environment (Starfield + Distant Planet + Background Asteroids)
+            GameObject bgObj = new GameObject("SpaceEnvironment");
+            bgObj.AddComponent<SpaceEnvironment>();
 
             // Player Instance
             PrefabUtility.InstantiatePrefab(playerPrefab);
@@ -129,7 +132,8 @@ namespace SpaceShooter3D.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[SpaceShooter3D] BuildAll completed successfully.");
+            StarSparrowIntegrator.Integrate();
+            Debug.Log("[SpaceShooter3D] BuildAll + StarSparrowIntegrator completed successfully.");
         }
 
         private static Material CreateMat(string path, Shader shader, Color color, bool emissive, float emissionIntensity = 1.5f)
@@ -180,6 +184,24 @@ namespace SpaceShooter3D.Editor
             vis.transform.SetParent(root.transform, false);
             vis.transform.localScale = new Vector3(0.32f, 0.45f, 0.32f);
             vis.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+            vis.GetComponent<Renderer>().sharedMaterial = mat;
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static GameObject BuildCoinPrefab(string path, Material mat)
+        {
+            GameObject root = new GameObject("GoldCoin");
+            root.AddComponent<CoinPickup>();
+
+            GameObject vis = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            vis.name = "VisualModel";
+            Object.DestroyImmediate(vis.GetComponent<Collider>());
+            vis.transform.SetParent(root.transform, false);
+            vis.transform.localScale = new Vector3(0.38f, 0.06f, 0.38f);
+            vis.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             vis.GetComponent<Renderer>().sharedMaterial = mat;
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);

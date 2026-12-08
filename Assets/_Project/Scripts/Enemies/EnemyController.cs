@@ -1,5 +1,6 @@
 using SpaceShooter3D.Combat;
 using SpaceShooter3D.Core;
+using SpaceShooter3D.VFX;
 using UnityEngine;
 
 namespace SpaceShooter3D.Enemies
@@ -27,17 +28,19 @@ namespace SpaceShooter3D.Enemies
 
         private GameObject _enemyBulletPrefab;
         private GameObject _xpGemPrefab;
+        private GameObject _coinPrefab;
         private HealthComponent _health;
         private Transform _player;
         private float _fireTimer;
         private float _spawnX;
         private float _phase;
 
-        public void Configure(EnemyArchetype type, GameObject bulletPrefab, GameObject xpPrefab, float hpScale = 1f)
+        public void Configure(EnemyArchetype type, GameObject bulletPrefab, GameObject xpPrefab, GameObject coinPrefab = null, float hpScale = 1f)
         {
             archetype = type;
             _enemyBulletPrefab = bulletPrefab;
             _xpGemPrefab = xpPrefab;
+            _coinPrefab = coinPrefab;
 
             _health = GetComponent<HealthComponent>();
             switch (type)
@@ -142,7 +145,7 @@ namespace SpaceShooter3D.Enemies
         private void SpawnEnemyBullet(Vector3 dir)
         {
             GameObject go = Instantiate(_enemyBulletPrefab, transform.position + Vector3.back * 0.6f, Quaternion.identity);
-            var proj = go.GetComponent<Projectile>();
+            var proj = go.GetComponent<SpaceShooter3D.Combat.Projectile>();
             if (proj != null)
                 proj.Initialize(dir.normalized * bulletSpeed, bulletDamage, false, 6f);
         }
@@ -161,6 +164,9 @@ namespace SpaceShooter3D.Enemies
         private void OnEnemyDied()
         {
             GameLoop.Instance?.AddScore(scoreReward);
+            CombatVfx.SpawnExplosion(transform.position, Palette.EnemyPrimary, archetype == EnemyArchetype.Heavy ? 1.6f : 1.0f);
+            SpaceAudio.Instance?.PlayExplosion();
+
             if (_xpGemPrefab != null)
             {
                 for (int i = 0; i < xpDropCount; i++)
@@ -168,6 +174,11 @@ namespace SpaceShooter3D.Enemies
                     Vector3 offset = new Vector3(Random.Range(-0.5f, 0.5f), 0f, Random.Range(-0.4f, 0.4f));
                     Instantiate(_xpGemPrefab, transform.position + offset, Quaternion.identity);
                 }
+            }
+            if (_coinPrefab != null && Random.value < 0.7f)
+            {
+                Vector3 offset = new Vector3(Random.Range(-0.4f, 0.4f), 0f, Random.Range(-0.3f, 0.3f));
+                Instantiate(_coinPrefab, transform.position + offset, Quaternion.identity);
             }
             Destroy(gameObject);
         }

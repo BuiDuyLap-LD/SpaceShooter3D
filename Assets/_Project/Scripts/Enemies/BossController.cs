@@ -1,6 +1,7 @@
 using System;
 using SpaceShooter3D.Combat;
 using SpaceShooter3D.Core;
+using SpaceShooter3D.VFX;
 using UnityEngine;
 
 namespace SpaceShooter3D.Enemies
@@ -54,12 +55,16 @@ namespace SpaceShooter3D.Enemies
             if (!IsPhaseTwo && _health.CurrentHull <= _health.MaxHull * 0.5f)
             {
                 IsPhaseTwo = true;
+                CombatVfx.SpawnExplosion(transform.position, Palette.BossAccent, 2.0f);
+                SpaceAudio.Instance?.PlayWarning();
                 PhaseChanged?.Invoke(true);
             }
         }
 
         private void OnBossDied()
         {
+            CombatVfx.SpawnExplosion(transform.position, Palette.GoldAccent, 3.0f);
+            SpaceAudio.Instance?.PlayExplosion();
             GameLoop.Instance?.AddScore(2500);
             GameLoop.Instance?.Win();
             Destroy(gameObject);
@@ -127,7 +132,7 @@ namespace SpaceShooter3D.Enemies
         private void SpawnBullet(Vector3 dir, float speed)
         {
             GameObject go = Instantiate(_enemyBulletPrefab, transform.position + Vector3.back * 1.1f, Quaternion.identity);
-            var proj = go.GetComponent<Projectile>();
+            var proj = go.GetComponent<SpaceShooter3D.Combat.Projectile>();
             if (proj != null)
                 proj.Initialize(dir.normalized * speed, 18f, false, 6f);
         }
