@@ -5,29 +5,36 @@ using UnityEngine;
 namespace SpaceShooter3D.VFX
 {
     /// <summary>
-    /// Renders a complete 3D space stage backdrop: scrolling starfield,
-    /// rotating distant planet, and drifting background asteroid silhouettes.
+    /// Animates the scrolling 3D starfield and parallax 2D Space Kit backdrop layers
+    /// (planet, nebulae, dust clouds, and drifting asteroids).
     /// </summary>
     public class SpaceEnvironment : MonoBehaviour
     {
         [SerializeField] private int starCount = 130;
-        [SerializeField] private int asteroidCount = 10;
 
         private Transform[] _stars;
         private float[] _starSpeeds;
-        private Transform _planet;
-        private readonly List<(Transform tr, float speed, Vector3 rotAxis)> _asteroids = new List<(Transform, float, Vector3)>();
+        private Transform _planetLayer;
+        private readonly List<(Transform tr, float speed)> _scrollLayers = new List<(Transform, float)>();
+        private readonly List<(Transform tr, float speed, float spin)> _asteroids = new List<(Transform, float, float)>();
+
+        public void RegisterLayers(Transform planetLayer, IEnumerable<(Transform tr, float speed)> scrollLayers, IEnumerable<(Transform tr, float speed, float spin)> asteroids)
+        {
+            _planetLayer = planetLayer;
+            _scrollLayers.Clear();
+            if (scrollLayers != null) _scrollLayers.AddRange(scrollLayers);
+            _asteroids.Clear();
+            if (asteroids != null) _asteroids.AddRange(asteroids);
+        }
 
         private void Start()
         {
             Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
-            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
-
-            // 1. Scrolling starfield
-            _stars = new Transform[starCount];
-            _starSpeeds = new float[starCount];
             Material starMat = new Material(unlitShader != null ? unlitShader : Shader.Find("Unlit/Color"));
             starMat.SetColor("_BaseColor", Palette.UiText);
+
+            _stars = new Transform[starCount];
+            _starSpeeds = new float[starCount];
 
             for (int i = 0; i < starCount; i++)
             {
@@ -50,67 +57,79 @@ namespace SpaceShooter3D.VFX
                 _starSpeeds[i] = Random.Range(2.4f, 6.2f);
             }
 
-            // 2. Distant rotating planet at bottom-horizon
-            GameObject planetObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            planetObj.name = "DistantPlanet";
-            planetObj.transform.SetParent(transform);
-            Destroy(planetObj.GetComponent<Collider>());
-            planetObj.transform.position = new Vector3(3.8f, -9.5f, -6.5f);
-            planetObj.transform.localScale = Vector3.one * 11.5f;
-            Material planetMat = new Material(litShader != null ? litShader : Shader.Find("Standard"));
-            planetMat.SetColor("_BaseColor", new Color(0.11f, 0.22f, 0.38f, 1f));
-            planetMat.SetFloat("_Smoothness", 0.35f);
-            planetObj.GetComponent<Renderer>().sharedMaterial = planetMat;
-            _planet = planetObj.transform;
+            // Auto-discover child layers if spawned from prefab without explicit RegisterLayers
+            if (_planetLayer == null)
+                _planetLayer = transform.Find("Bg_Planet");
 
-            // 3. Deep-background drifting asteroids (non-colliding atmosphere)
-            Material rockMat = new Material(litShader != null ? litShader : Shader.Find("Standard"));
-            rockMat.SetColor("_BaseColor", Palette.HullSecondary);
-            for (int i = 0; i < asteroidCount; i++)
+            if (_scrollLayers.Count == 0)
             {
-                GameObject ast = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                ast.name = $"BgAsteroid_{i}";
-                ast.transform.SetParent(transform);
-                Destroy(ast.GetComponent<Collider>());
-                ast.transform.position = new Vector3(Random.Range(-8f, 8f), Random.Range(-5.5f, -3.0f), Random.Range(-11f, 14f));
-                ast.transform.localScale = new Vector3(Random.Range(0.35f, 0.85f), Random.Range(0.3f, 0.7f), Random.Range(0.35f, 0.85f));
-                ast.GetComponent<Renderer>().sharedMaterial = rockMat;
-                _asteroids.Add((ast.transform, Random.Range(1.2f, 2.8f), Random.onUnitSphere * 35f));
+                TryAddLayer("Bg_Nebula_1", 0.35f);
+                TryAddLayer("Bg_Nebula_2", 0.55f);
+                TryAddLayer("Bg_DustCloud", 0.85f);
             }
+
+            if (_asteroids.Count == 0)
+            {
+                foreach (Transform child in transform)
+                {
+                    if (child.name.StartsWith("Bg_Asteroid"))
+                    {
+                        _asteroids.Add((child, Random.Range(1.1f, 2.2f), Random.Range(-25f, 25f)));
+                    }
+                }
+            }
+        }
+
+        private void TryAddLayer(string childName, float speed)
+        {
+            Transform t = transform.Find(childName);
+            if (t != null) _scrollLayers.Add((t, speed));
         }
 
         private void Update()
         {
-            for (int i = 0; i < _stars.Length; i++)
+            if (_stars != null)
             {
-                if (_stars[i] == null) continue;
-                Vector3 p = _stars[i].position;
-                p.z -= _starSpeeds[i] * Time.deltaTime;
-                if (p.z < -12f)
+                for (int i = 0; i < _stars.Length; i++)
                 {
-                    p.z = 14f;
-                    p.x = Random.Range(-9.5f, 9.5f);
+                    if (_stars[i] == null) continue;
+                    Vector3 p = _stars[i].position;
+                    p.z -= _starSpeeds[i] * Time.deltaTime;
+                    if (p.z < -12f)
+                    {
+                        p.z = 14f;
+                        p.x = Random.Range(-9.5f, 9.5f);
+                    }
+                    _stars[i].position = p;
                 }
-                _stars[i].position = p;
             }
 
-            if (_planet != null)
+            if (_planetLayer != null)
             {
-                _planet.Rotate(0f, 3.5f * Time.deltaTime, 0f, Space.World);
+                _planetLayer.Rotate(0f, 0f, 1.4f * Time.deltaTime, Space.Self);
             }
 
-            foreach (var item in _asteroids)
+            foreach (var layer in _scrollLayers)
             {
-                if (item.tr == null) continue;
-                Vector3 p = item.tr.position;
-                p.z -= item.speed * Time.deltaTime;
-                if (p.z < -12f)
+                if (layer.tr == null) continue;
+                Vector3 p = layer.tr.position;
+                p.z -= layer.speed * Time.deltaTime;
+                if (p.z < -16f) p.z = 18f;
+                layer.tr.position = p;
+            }
+
+            foreach (var ast in _asteroids)
+            {
+                if (ast.tr == null) continue;
+                Vector3 p = ast.tr.position;
+                p.z -= ast.speed * Time.deltaTime;
+                if (p.z < -13f)
                 {
-                    p.z = 14f;
+                    p.z = 15f;
                     p.x = Random.Range(-8f, 8f);
                 }
-                item.tr.position = p;
-                item.tr.Rotate(item.rotAxis * Time.deltaTime);
+                ast.tr.position = p;
+                ast.tr.Rotate(0f, 0f, ast.spin * Time.deltaTime, Space.Self);
             }
         }
     }

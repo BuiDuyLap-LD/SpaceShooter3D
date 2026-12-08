@@ -15,42 +15,42 @@ namespace SpaceShooter3D.Editor
             var purpleMat = LoadMat("Assets/StarSparrow/Materials/StarSparrow_Purple.mat");
 
             SwapVisual(
-                "Assets/_Project/Prefabs/Player/PF_PlayerShip.prefab",
+                "Assets/_Project/01_Spaceships/Prefabs/Player/PF_PlayerShip.prefab",
                 "Assets/StarSparrow/Prefabs/ModularExamples/StarSparrow1.prefab",
                 cyanMat,
                 0.14f,
                 Vector3.zero);
 
             SwapVisual(
-                "Assets/_Project/Prefabs/Player/PF_AttackDrone.prefab",
+                "Assets/_Project/01_Spaceships/Prefabs/Player/PF_AttackDrone.prefab",
                 "Assets/StarSparrow/Prefabs/Modules/StarSparrow_Plasma.prefab",
                 cyanMat,
                 0.18f,
                 Vector3.zero);
 
             SwapVisual(
-                "Assets/_Project/Prefabs/Enemies/PF_EnemyScout.prefab",
+                "Assets/_Project/01_Spaceships/Prefabs/Enemies/PF_EnemyScout.prefab",
                 "Assets/StarSparrow/Prefabs/ModularExamples/StarSparrow5.prefab",
                 redMat,
                 0.11f,
                 new Vector3(0f, 180f, 0f));
 
             SwapVisual(
-                "Assets/_Project/Prefabs/Enemies/PF_EnemyStriker.prefab",
+                "Assets/_Project/01_Spaceships/Prefabs/Enemies/PF_EnemyStriker.prefab",
                 "Assets/StarSparrow/Prefabs/ModularExamples/StarSparrow12.prefab",
                 orangeMat,
                 0.13f,
                 new Vector3(0f, 180f, 0f));
 
             SwapVisual(
-                "Assets/_Project/Prefabs/Enemies/PF_EnemyHeavy.prefab",
+                "Assets/_Project/01_Spaceships/Prefabs/Enemies/PF_EnemyHeavy.prefab",
                 "Assets/StarSparrow/Prefabs/ModularExamples/StarSparrow20.prefab",
                 blackMat,
                 0.16f,
                 new Vector3(0f, 180f, 0f));
 
             SwapVisual(
-                "Assets/_Project/Prefabs/Bosses/PF_BossMothership.prefab",
+                "Assets/_Project/01_Spaceships/Prefabs/Bosses/PF_BossMothership.prefab",
                 "Assets/StarSparrow/Prefabs/ModularExamples/StarSparrow38.prefab",
                 purpleMat,
                 0.34f,
