@@ -41,6 +41,7 @@ namespace SpaceShooter3D.Player
         public bool IsEmpReady => Time.time >= _nextEmpTime;
 
         private HealthComponent _health;
+        private EngineThrusterVfx _thrusterVfx;
         private Camera _mainCam;
         private float _fireTimer;
         private float _droneFireTimer;
@@ -61,6 +62,8 @@ namespace SpaceShooter3D.Player
             _health = GetComponent<HealthComponent>();
             _health.Configure(125f, 40f);
             _health.Died += OnPlayerDied;
+            _thrusterVfx = GetComponent<EngineThrusterVfx>();
+            if (_thrusterVfx == null) _thrusterVfx = gameObject.AddComponent<EngineThrusterVfx>();
             _mainCam = Camera.main;
             _lastPos = transform.position;
         }
@@ -140,7 +143,11 @@ namespace SpaceShooter3D.Player
             targetPos.z = Mathf.Clamp(targetPos.z, zBounds.x, zBounds.y);
             targetPos.y = 0f;
 
-            float vx = (targetPos.x - _lastPos.x) / Mathf.Max(Time.deltaTime, 0.0001f);
+            Vector3 delta = targetPos - _lastPos;
+            float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            float vx = delta.x / dt;
+            float speedMag = delta.magnitude / dt;
+            _thrusterVfx?.SetMoveIntensity(speedMag / Mathf.Max(1f, moveSpeed));
             float targetBank = Mathf.Clamp(-vx * 1.8f, -maxBankAngle, maxBankAngle);
             Quaternion desiredRot = Quaternion.Euler(0f, 0f, targetBank);
             transform.rotation = Quaternion.Slerp(transform.rotation, desiredRot, 12f * Time.deltaTime);
