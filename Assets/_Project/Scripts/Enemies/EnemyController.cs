@@ -167,7 +167,8 @@ namespace SpaceShooter3D.Enemies
             CombatVfx.SpawnExplosion(transform.position, Palette.EnemyPrimary, archetype == EnemyArchetype.Heavy ? 1.6f : 1.0f);
             SpaceAudio.Instance?.PlayExplosion();
 
-            if (_xpGemPrefab != null)
+            bool dropXp = GameLoop.Instance == null || GameLoop.Instance.IsRogueliteEnabled;
+            if (dropXp && _xpGemPrefab != null)
             {
                 for (int i = 0; i < xpDropCount; i++)
                 {

@@ -217,6 +217,9 @@ namespace SpaceShooter3D.UI
 
             _levelText = CreateLabel("LevelText", topBar.transform, new Vector2(30, -90), new Vector2(110, 34), "LV 1", 26, Palette.GoldAccent);
             _xpBar = CreateBar("XpBar", topBar.transform, new Vector2(145, -90), new Vector2(345, 22), Palette.XpGem);
+            bool showRoguelite = GameLoop.Instance != null && GameLoop.Instance.IsRogueliteEnabled;
+            _levelText.gameObject.SetActive(showRoguelite);
+            _xpBar.gameObject.SetActive(showRoguelite);
             _scoreText = CreateLabel("ScoreText", topBar.transform, new Vector2(540, -90), new Vector2(240, 34), "★ 0", 26, Palette.GoldAccent);
             _waveText = CreateLabel("WaveText", topBar.transform, new Vector2(790, -90), new Vector2(260, 34), "WAVE 1/3", 24, Palette.UiText);
 

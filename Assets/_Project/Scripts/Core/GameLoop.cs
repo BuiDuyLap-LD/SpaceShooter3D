@@ -21,9 +21,11 @@ namespace SpaceShooter3D.Core
         public static GameLoop Instance { get; private set; }
 
         [Header("Run Config")]
+        [SerializeField] private bool enableInMatchRoguelite = false;
         [SerializeField] private int baseXpToLevel = 5;
         [SerializeField] private int xpStepPerLevel = 4;
 
+        public bool IsRogueliteEnabled => enableInMatchRoguelite;
         public RunState State { get; private set; } = RunState.Ready;
         public int Score { get; private set; }
         public int Level { get; private set; } = 1;
@@ -82,6 +84,8 @@ namespace SpaceShooter3D.Core
         public void AddXp(int amount)
         {
             if (State != RunState.Running) return;
+            if (!enableInMatchRoguelite) return;
+
             CurrentXp += amount;
             if (CurrentXp >= XpToNextLevel)
             {
