@@ -49,6 +49,7 @@ namespace SpaceShooter3D.Player
         private Vector3 _lastPos;
         private bool _isDragging;
         private Vector3 _dragOffset;
+        private bool _enteredCombat;
         private readonly List<Transform> _drones = new List<Transform>();
 
         public void SetPrefabs(GameObject bulletPrefab, GameObject droneObjPrefab)
@@ -82,8 +83,29 @@ namespace SpaceShooter3D.Player
 
         private void Update()
         {
-            if (GameLoop.Instance == null || GameLoop.Instance.State != RunState.Running)
+            if (GameLoop.Instance == null) return;
+
+            if (GameLoop.Instance.State == RunState.Ready)
+            {
+                // Live 3D Hangar / Home showcase hover
+                float bob = Mathf.Sin(Time.time * 2.0f) * 0.22f;
+                float roll = Mathf.Sin(Time.time * 1.1f) * 14f;
+                transform.position = Vector3.Lerp(transform.position, new Vector3(0f, 0.8f, 1.2f + bob), 6f * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(-8f, 0f, roll), 6f * Time.deltaTime);
+                _thrusterVfx?.SetMoveIntensity(0.45f);
                 return;
+            }
+
+            if (GameLoop.Instance.State != RunState.Running)
+                return;
+
+            if (!_enteredCombat)
+            {
+                _enteredCombat = true;
+                transform.position = new Vector3(0f, 0f, -5f);
+                transform.rotation = Quaternion.identity;
+                _lastPos = transform.position;
+            }
 
             HandleMovement();
             HandleAutoFire();

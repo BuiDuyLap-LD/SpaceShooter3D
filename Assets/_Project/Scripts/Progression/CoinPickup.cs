@@ -53,6 +53,7 @@ namespace SpaceShooter3D.Progression
                     if (dist < 0.7f)
                     {
                         GameLoop.Instance?.AddScore(coinValue);
+                        GameLoop.Instance?.AddMatchCoins(coinValue);
                         SpaceAudio.Instance?.PlayPickup();
                         CombatVfx.SpawnExplosion(transform.position, Palette.GoldAccent, 0.55f);
                         FloatingTextVfx.Spawn(transform.position, $"+{coinValue}", Palette.GoldAccent, 4.8f, 0.55f);

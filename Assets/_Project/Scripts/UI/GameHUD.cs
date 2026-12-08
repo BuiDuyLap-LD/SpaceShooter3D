@@ -10,11 +10,12 @@ using UnityEngine.UI;
 namespace SpaceShooter3D.UI
 {
     /// <summary>
-    /// Builds and drives the vertical space shooter HUD, Level-Up 1-of-3 modal,
-    /// Boss HP bar, EMP button, and Start/Win/Lose overlays.
+    /// Unified Home/Hangar (Tier 1..5 preview + Coin wallet) and In-Match HUD
+    /// (Hull, Shield, 60s Survival Timer, Boss HP, EMP, Victory Rewards).
     /// </summary>
     public class GameHUD : MonoBehaviour
     {
+        private GameObject _topBar;
         private Slider _hullBar;
         private Slider _shieldBar;
         private Slider _xpBar;
@@ -24,12 +25,25 @@ namespace SpaceShooter3D.UI
         private TMP_Text _hullText;
         private TMP_Text _shieldText;
         private TMP_Text _levelText;
+        private TMP_Text _timerText;
         private TMP_Text _scoreText;
         private TMP_Text _waveText;
         private TMP_Text _empText;
         private Button _empButton;
 
+        // Home / Hangar UI
         private GameObject _startPanel;
+        private TMP_Text _homeCoinText;
+        private TMP_Text _shipTitleText;
+        private TMP_Text _shipStatusBadge;
+        private TMP_Text _shipStatsText;
+        private TMP_Text _shipPerkText;
+        private Button _playButton;
+        private readonly Button[] _tierButtons = new Button[5];
+        private readonly Image[] _tierButtonImages = new Image[5];
+        private int _previewTier = 1;
+
+        // Modals & Overlays
         private GameObject _levelUpPanel;
         private GameObject _endPanel;
         private GameObject _bossBanner;
@@ -68,9 +82,11 @@ namespace SpaceShooter3D.UI
             {
                 GameLoop.Instance.StateChanged += OnStateChanged;
                 GameLoop.Instance.ScoreChanged += OnScoreChanged;
+                GameLoop.Instance.TimerChanged += OnTimerChanged;
                 GameLoop.Instance.XpChanged += OnXpChanged;
                 GameLoop.Instance.WaveChanged += OnWaveChanged;
                 OnStateChanged(GameLoop.Instance.State);
+                OnTimerChanged(GameLoop.Instance.SurvivalTimeRemaining);
                 OnXpChanged(GameLoop.Instance.Level, GameLoop.Instance.CurrentXp, GameLoop.Instance.XpToNextLevel);
             }
 
@@ -78,6 +94,8 @@ namespace SpaceShooter3D.UI
             {
                 OnPlayerHealthChanged(_playerHealth.CurrentHull, _playerHealth.MaxHull, _playerHealth.CurrentShield, _playerHealth.MaxShield);
             }
+
+            SelectPreviewTier(PlayerProfile.SelectedTier);
         }
 
         private void OnDestroy()
@@ -88,13 +106,16 @@ namespace SpaceShooter3D.UI
                 _playerHealth.Damaged -= OnPlayerDamaged;
             }
             if (GameLoop.Instance != null)
+            {
                 GameLoop.Instance.StateChanged -= OnStateChanged;
+                GameLoop.Instance.ScoreChanged -= OnScoreChanged;
+                GameLoop.Instance.TimerChanged -= OnTimerChanged;
+                GameLoop.Instance.XpChanged -= OnXpChanged;
+                GameLoop.Instance.WaveChanged -= OnWaveChanged;
+            }
         }
 
-        private void OnPlayerDamaged()
-        {
-            _damageFlashAlpha = 0.28f;
-        }
+        private void OnPlayerDamaged() => _damageFlashAlpha = 0.28f;
 
         private void OnScoreChanged(int score)
         {
@@ -103,6 +124,16 @@ namespace SpaceShooter3D.UI
                 _scoreText.text = $"★ {score}";
                 _scorePunchTimer = 0.16f;
             }
+        }
+
+        private void OnTimerChanged(float secondsRemaining)
+        {
+            if (_timerText == null) return;
+            int total = Mathf.CeilToInt(secondsRemaining);
+            int mins = total / 60;
+            int secs = total % 60;
+            _timerText.text = $"{mins:00}:{secs:00}";
+            _timerText.color = total <= 10 ? Palette.GoldAccent : Palette.PlayerLaser;
         }
 
         private void Update()
@@ -189,7 +220,7 @@ namespace SpaceShooter3D.UI
         private void OnWaveChanged(int wave, int total)
         {
             if (_waveText != null)
-                _waveText.text = GameLoop.Instance != null && GameLoop.Instance.BossActive ? "BOSS: MOTHERSHIP" : $"WAVE {wave}/{total}";
+                _waveText.text = GameLoop.Instance != null && GameLoop.Instance.BossActive ? "BOSS" : $"WAVE {wave}/{total}";
         }
 
         private void OnBossPhaseChanged(bool phaseTwo)
@@ -208,11 +239,22 @@ namespace SpaceShooter3D.UI
 
         private void OnStateChanged(RunState state)
         {
-            _startPanel.SetActive(state == RunState.Ready);
+            bool isHome = state == RunState.Ready;
+            bool isCombat = state == RunState.Running || state == RunState.LevelUp;
+
+            _startPanel.SetActive(isHome);
+            _topBar.SetActive(isCombat);
+            _empButton.gameObject.SetActive(isCombat);
             _levelUpPanel.SetActive(state == RunState.LevelUp);
             _endPanel.SetActive(state == RunState.Won || state == RunState.Lost);
 
-            if (state == RunState.LevelUp && _upgrades != null)
+            if (isHome)
+            {
+                if (_homeCoinText != null)
+                    _homeCoinText.text = $"COIN: {PlayerProfile.Coins}";
+                SelectPreviewTier(_previewTier);
+            }
+            else if (state == RunState.LevelUp && _upgrades != null)
             {
                 SpaceAudio.Instance?.PlayLevelUp();
                 _upgrades.RollChoices();
@@ -220,9 +262,62 @@ namespace SpaceShooter3D.UI
             }
             else if (state == RunState.Won || state == RunState.Lost)
             {
-                _endTitle.text = state == RunState.Won ? "VICTORY!" : "SHIP DESTROYED";
-                _endTitle.color = state == RunState.Won ? Palette.GoldAccent : Palette.EnemyPrimary;
-                _endScore.text = $"SCORE: {GameLoop.Instance?.Score ?? 0}";
+                bool won = state == RunState.Won;
+                _endTitle.text = won ? "CHÚC MỪNG CHIẾN THẮNG!" : "PHI THUYỀN ĐÃ HỎNG";
+                _endTitle.color = won ? Palette.GoldAccent : Palette.EnemyPrimary;
+
+                int matchCoins = GameLoop.Instance?.MatchCoins ?? 0;
+                int bonus = GameLoop.Instance?.VictoryBonusAwarded ?? 0;
+                int score = GameLoop.Instance?.Score ?? 0;
+                _endScore.text =
+                    $"Điểm số: {score}\n" +
+                    $"Coin nhặt trong trận: +{matchCoins}\n" +
+                    (won ? $"Thưởng qua màn: +{bonus} Coin\n" : "") +
+                    $"Tổng Coin hiện có: {PlayerProfile.Coins}";
+            }
+        }
+
+        private void SelectPreviewTier(int tier)
+        {
+            _previewTier = Mathf.Clamp(tier, 1, 5);
+            ShipTierInfo info = PlayerProfile.GetTierInfo(_previewTier);
+
+            if (_shipTitleText != null)
+                _shipTitleText.text = $"CẤP {info.tier} · {info.shipName}";
+
+            if (_shipStatusBadge != null)
+            {
+                _shipStatusBadge.text = info.isUnlocked
+                    ? "ĐÃ MỞ KHÓA · SẴN SÀNG XUẤT KÍCH"
+                    : $"ĐANG CẬP NHẬT (Tạm khóa · Cần {info.upgradeCost} Coin)";
+                _shipStatusBadge.color = info.isUnlocked ? Palette.XpGem : Palette.GoldAccent;
+            }
+
+            if (_shipStatsText != null)
+            {
+                _shipStatsText.text =
+                    $"Hull: {info.hull:0}   |   Shield: {info.shield:0}\n" +
+                    $"Damage: {info.damage:0}   |   Fire Rate: {info.fireRate:0.0}/s";
+            }
+
+            if (_shipPerkText != null)
+            {
+                _shipPerkText.text = $"Đặc quyền: {info.perkTitle}\n{info.perkDescription}";
+            }
+
+            if (_playButton != null)
+            {
+                _playButton.interactable = info.isUnlocked;
+            }
+
+            for (int i = 0; i < 5; i++)
+            {
+                if (_tierButtonImages[i] == null) continue;
+                bool selected = (i + 1) == _previewTier;
+                bool unlocked = PlayerProfile.GetTierInfo(i + 1).isUnlocked;
+                _tierButtonImages[i].color = selected
+                    ? (unlocked ? Palette.XpGem : Palette.GoldAccent)
+                    : (unlocked ? Palette.HullSecondary : new Color(0.12f, 0.14f, 0.22f, 0.9f));
             }
         }
 
@@ -249,29 +344,32 @@ namespace SpaceShooter3D.UI
             scaler.matchWidthOrHeight = 0.5f;
             gameObject.AddComponent<GraphicRaycaster>();
 
-            // Fullscreen red damage flash overlay (non-raycast)
+            // Fullscreen red damage flash overlay
             var flashObj = CreatePanel("DamageFlash", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(Palette.EnemyPrimary.r, Palette.EnemyPrimary.g, Palette.EnemyPrimary.b, 0f));
             _damageFlashImg = flashObj.GetComponent<Image>();
             _damageFlashImg.raycastTarget = false;
 
-            // Top HUD bar
-            var topBar = CreatePanel("TopBar", transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -150f), new Vector2(0f, 0f), new Color(0.04f, 0.06f, 0.14f, 0.78f));
-            _hullBar = CreateBar("HullBar", topBar.transform, new Vector2(30, -35), new Vector2(460, 26), Palette.EnemyPrimary);
-            _hullText = CreateLabel("HullText", topBar.transform, new Vector2(500, -35), new Vector2(100, 32), "125", 24, Palette.UiText);
+            // Top Combat HUD bar
+            _topBar = CreatePanel("TopBar", transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -155f), new Vector2(0f, 0f), new Color(0.04f, 0.06f, 0.14f, 0.78f));
+            _hullBar = CreateBar("HullBar", _topBar.transform, new Vector2(30, -35), new Vector2(460, 26), Palette.EnemyPrimary);
+            _hullText = CreateLabel("HullText", _topBar.transform, new Vector2(500, -35), new Vector2(100, 32), "125", 24, Palette.UiText);
 
-            _shieldBar = CreateBar("ShieldBar", topBar.transform, new Vector2(600, -35), new Vector2(360, 26), Palette.PlayerLaser);
-            _shieldText = CreateLabel("ShieldText", topBar.transform, new Vector2(975, -35), new Vector2(90, 32), "40", 24, Palette.UiText);
+            _shieldBar = CreateBar("ShieldBar", _topBar.transform, new Vector2(600, -35), new Vector2(360, 26), Palette.PlayerLaser);
+            _shieldText = CreateLabel("ShieldText", _topBar.transform, new Vector2(975, -35), new Vector2(90, 32), "40", 24, Palette.UiText);
 
-            _levelText = CreateLabel("LevelText", topBar.transform, new Vector2(30, -90), new Vector2(110, 34), "LV 1", 26, Palette.GoldAccent);
-            _xpBar = CreateBar("XpBar", topBar.transform, new Vector2(145, -90), new Vector2(345, 22), Palette.XpGem);
+            _levelText = CreateLabel("LevelText", _topBar.transform, new Vector2(30, -92), new Vector2(110, 34), "LV 1", 26, Palette.GoldAccent);
+            _xpBar = CreateBar("XpBar", _topBar.transform, new Vector2(145, -92), new Vector2(345, 22), Palette.XpGem);
             bool showRoguelite = GameLoop.Instance != null && GameLoop.Instance.IsRogueliteEnabled;
             _levelText.gameObject.SetActive(showRoguelite);
             _xpBar.gameObject.SetActive(showRoguelite);
-            _scoreText = CreateLabel("ScoreText", topBar.transform, new Vector2(540, -90), new Vector2(240, 34), "★ 0", 26, Palette.GoldAccent);
-            _waveText = CreateLabel("WaveText", topBar.transform, new Vector2(790, -90), new Vector2(260, 34), "WAVE 1/3", 24, Palette.UiText);
+
+            _timerText = CreateLabel("TimerText", _topBar.transform, new Vector2(30, -95), new Vector2(180, 42), "01:00", 36, Palette.PlayerLaser);
+            _timerText.fontStyle = FontStyles.Bold;
+            _scoreText = CreateLabel("ScoreText", _topBar.transform, new Vector2(500, -95), new Vector2(260, 36), "★ 0", 28, Palette.GoldAccent);
+            _waveText = CreateLabel("WaveText", _topBar.transform, new Vector2(790, -95), new Vector2(260, 36), "WAVE 1/3", 26, Palette.UiText);
 
             // Boss HP bar
-            _bossBarRoot = CreatePanel("BossBarRoot", transform, new Vector2(0.15f, 1f), new Vector2(0.85f, 1f), new Vector2(0f, -210f), new Vector2(0f, -165f), new Color(0.15f, 0.04f, 0.12f, 0.85f));
+            _bossBarRoot = CreatePanel("BossBarRoot", transform, new Vector2(0.15f, 1f), new Vector2(0.85f, 1f), new Vector2(0f, -215f), new Vector2(0f, -170f), new Color(0.15f, 0.04f, 0.12f, 0.85f));
             _bossBar = CreateBar("BossBar", _bossBarRoot.transform, new Vector2(16, -22), new Vector2(720, 22), Palette.BossAccent);
             _bossBarRoot.SetActive(false);
 
@@ -286,19 +384,44 @@ namespace SpaceShooter3D.UI
             _empText.fontSize = 24;
             _empButton.onClick.AddListener(() => _player?.TriggerEmpPulse());
 
-            // Start Overlay
-            _startPanel = CreatePanel("StartPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.05f, 0.12f, 0.85f));
-            var title = CreateCenteredLabel("Title", _startPanel.transform, new Vector2(0, 180), new Vector2(880, 120), "SPACE SHOOTER 3D", 64, Palette.PlayerLaser);
+            // HOME / HANGAR SCREEN (transparent center so 3D StarSparrow ship hovers in view!)
+            _startPanel = CreatePanel("StartPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.03f, 0.08f, 0.22f));
+            var homeHeader = CreatePanel("HomeHeader", _startPanel.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -200f), new Vector2(0f, 0f), new Color(0.04f, 0.06f, 0.14f, 0.82f));
+            var title = CreateCenteredLabel("Title", homeHeader.transform, new Vector2(0, 22), new Vector2(880, 80), "SPACE SHOOTER 3D", 54, Palette.PlayerLaser);
             title.fontStyle = FontStyles.Bold;
-            CreateCenteredLabel("Subtitle", _startPanel.transform, new Vector2(0, 80), new Vector2(860, 80), "Kéo chuột / chạm để bay · Súng tự động bắn · Space: EMP", 28, Palette.UiText);
-            var startBtn = CreateButton("StartBtn", _startPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -80), new Vector2(380, 96), Palette.XpGem, out TMP_Text startLbl);
-            startLbl.text = "START MISSION";
+            _homeCoinText = CreateCenteredLabel("HomeCoins", homeHeader.transform, new Vector2(0, -45), new Vector2(600, 48), "COIN: 0", 32, Palette.GoldAccent);
+            _homeCoinText.fontStyle = FontStyles.Bold;
+
+            // Bottom Hangar Card (Ship Tier 1..5, Stats, Perks, Play Button)
+            var hangarCard = CreatePanel("HangarCard", _startPanel.transform, new Vector2(0.05f, 0f), new Vector2(0.95f, 0f), new Vector2(0f, 40f), new Vector2(0f, 680f), new Color(0.05f, 0.08f, 0.18f, 0.90f));
+            _shipTitleText = CreateCenteredLabel("ShipTitle", hangarCard.transform, new Vector2(0, 245), new Vector2(880, 54), "CẤP 1 · STAR SPARROW MK-I", 34, Palette.UiText);
+            _shipTitleText.fontStyle = FontStyles.Bold;
+            _shipStatusBadge = CreateCenteredLabel("ShipBadge", hangarCard.transform, new Vector2(0, 195), new Vector2(860, 40), "ĐÃ MỞ KHÓA", 24, Palette.XpGem);
+            _shipStatsText = CreateCenteredLabel("ShipStats", hangarCard.transform, new Vector2(0, 125), new Vector2(860, 76), "", 25, Palette.UiText);
+            _shipPerkText = CreateCenteredLabel("ShipPerk", hangarCard.transform, new Vector2(0, 40), new Vector2(860, 80), "", 22, Palette.PlayerLaser);
+
+            // Tier 1..5 buttons
+            for (int i = 0; i < 5; i++)
+            {
+                int tierNum = i + 1;
+                float x = (i - 2) * 175f;
+                _tierButtons[i] = CreateButton($"TierBtn_{tierNum}", hangarCard.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, -65f), new Vector2(158f, 76f), Palette.HullSecondary, out TMP_Text tierLbl);
+                _tierButtonImages[i] = _tierButtons[i].GetComponent<Image>();
+                bool unlocked = PlayerProfile.GetTierInfo(tierNum).isUnlocked;
+                tierLbl.text = unlocked ? $"LV {tierNum}" : $"LV {tierNum}\n(Khóa)";
+                tierLbl.fontSize = 22;
+                tierLbl.color = unlocked ? Palette.VoidBg : Palette.UiText;
+                _tierButtons[i].onClick.AddListener(() => SelectPreviewTier(tierNum));
+            }
+
+            _playButton = CreateButton("StartBtn", hangarCard.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -195f), new Vector2(480, 96), Palette.XpGem, out TMP_Text startLbl);
+            startLbl.text = "CHIẾN ĐẤU (60s)";
             startLbl.color = Palette.VoidBg;
             startLbl.fontSize = 34;
             startLbl.fontStyle = FontStyles.Bold;
-            startBtn.onClick.AddListener(() => GameLoop.Instance?.StartRun());
+            _playButton.onClick.AddListener(() => GameLoop.Instance?.StartRun());
 
-            // Level Up 1-of-3 Panel
+            // Level Up 1-of-3 Panel (kept intact for future Roguelite re-enable)
             _levelUpPanel = CreatePanel("LevelUpPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.04f, 0.10f, 0.88f));
             var lvlHeader = CreateCenteredLabel("LvlHeader", _levelUpPanel.transform, new Vector2(0, 420), new Vector2(700, 90), "LEVEL UP!", 58, Palette.GoldAccent);
             lvlHeader.fontStyle = FontStyles.Bold;
@@ -319,15 +442,15 @@ namespace SpaceShooter3D.UI
             rerollLbl.fontSize = 26;
             rerollBtn.onClick.AddListener(() => { _upgrades?.RollChoices(); RefreshChoices(); });
 
-            // End Panel
+            // End Panel (Victory Celebration + Coin Rewards + Return to Home)
             _endPanel = CreatePanel("EndPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.04f, 0.10f, 0.90f));
-            _endTitle = CreateCenteredLabel("EndTitle", _endPanel.transform, new Vector2(0, 140), new Vector2(800, 110), "VICTORY!", 64, Palette.GoldAccent);
+            _endTitle = CreateCenteredLabel("EndTitle", _endPanel.transform, new Vector2(0, 220), new Vector2(920, 110), "CHÚC MỪNG CHIẾN THẮNG!", 54, Palette.GoldAccent);
             _endTitle.fontStyle = FontStyles.Bold;
-            _endScore = CreateCenteredLabel("EndScore", _endPanel.transform, new Vector2(0, 30), new Vector2(600, 70), "SCORE: 0", 38, Palette.UiText);
-            var restartBtn = CreateButton("RestartBtn", _endPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -110), new Vector2(360, 92), Palette.PlayerLaser, out TMP_Text restartLbl);
-            restartLbl.text = "PLAY AGAIN";
+            _endScore = CreateCenteredLabel("EndScore", _endPanel.transform, new Vector2(0, 30), new Vector2(820, 240), "", 34, Palette.UiText);
+            var restartBtn = CreateButton("RestartBtn", _endPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -180), new Vector2(440, 96), Palette.PlayerLaser, out TMP_Text restartLbl);
+            restartLbl.text = "VỀ MÀN HÌNH CHÍNH";
             restartLbl.color = Palette.VoidBg;
-            restartLbl.fontSize = 32;
+            restartLbl.fontSize = 30;
             restartLbl.fontStyle = FontStyles.Bold;
             restartBtn.onClick.AddListener(() => GameLoop.Instance?.RestartRun());
         }
