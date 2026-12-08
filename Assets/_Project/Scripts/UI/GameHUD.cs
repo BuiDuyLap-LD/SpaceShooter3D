@@ -1,0 +1,350 @@
+using SpaceShooter3D.Combat;
+using SpaceShooter3D.Core;
+using SpaceShooter3D.Enemies;
+using SpaceShooter3D.Player;
+using SpaceShooter3D.Progression;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SpaceShooter3D.UI
+{
+    /// <summary>
+    /// Builds and drives the vertical space shooter HUD, Level-Up 1-of-3 modal,
+    /// Boss HP bar, EMP button, and Start/Win/Lose overlays.
+    /// </summary>
+    public class GameHUD : MonoBehaviour
+    {
+        private Slider _hullBar;
+        private Slider _shieldBar;
+        private Slider _xpBar;
+        private Slider _bossBar;
+        private GameObject _bossBarRoot;
+
+        private TMP_Text _hullText;
+        private TMP_Text _shieldText;
+        private TMP_Text _levelText;
+        private TMP_Text _scoreText;
+        private TMP_Text _waveText;
+        private TMP_Text _empText;
+        private Button _empButton;
+
+        private GameObject _startPanel;
+        private GameObject _levelUpPanel;
+        private GameObject _endPanel;
+        private TMP_Text _endTitle;
+        private TMP_Text _endScore;
+
+        private readonly Button[] _choiceButtons = new Button[3];
+        private readonly TMP_Text[] _choiceTitles = new TMP_Text[3];
+        private readonly TMP_Text[] _choiceDescs = new TMP_Text[3];
+
+        private PlayerShipController _player;
+        private HealthComponent _playerHealth;
+        private UpgradeSystem _upgrades;
+        private BossController _boss;
+
+        private void Start()
+        {
+            _player = FindFirstObjectByType<PlayerShipController>();
+            if (_player != null)
+            {
+                _playerHealth = _player.GetComponent<HealthComponent>();
+                _playerHealth.HealthChanged += OnPlayerHealthChanged;
+            }
+
+            _upgrades = FindFirstObjectByType<UpgradeSystem>();
+
+            BuildHudHierarchy();
+
+            if (GameLoop.Instance != null)
+            {
+                GameLoop.Instance.StateChanged += OnStateChanged;
+                GameLoop.Instance.ScoreChanged += s => _scoreText.text = $"★ {s}";
+                GameLoop.Instance.XpChanged += OnXpChanged;
+                GameLoop.Instance.WaveChanged += OnWaveChanged;
+                OnStateChanged(GameLoop.Instance.State);
+                OnXpChanged(GameLoop.Instance.Level, GameLoop.Instance.CurrentXp, GameLoop.Instance.XpToNextLevel);
+            }
+
+            if (_playerHealth != null)
+            {
+                OnPlayerHealthChanged(_playerHealth.CurrentHull, _playerHealth.MaxHull, _playerHealth.CurrentShield, _playerHealth.MaxShield);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_playerHealth != null)
+                _playerHealth.HealthChanged -= OnPlayerHealthChanged;
+            if (GameLoop.Instance != null)
+                GameLoop.Instance.StateChanged -= OnStateChanged;
+        }
+
+        private void Update()
+        {
+            if (_player != null && _empText != null && _empButton != null)
+            {
+                if (_player.IsEmpReady)
+                {
+                    _empText.text = "EMP\nREADY";
+                    _empButton.interactable = true;
+                }
+                else
+                {
+                    _empText.text = $"EMP\n{_player.EmpCooldownRemaining:0.0}s";
+                    _empButton.interactable = false;
+                }
+            }
+
+            if (GameLoop.Instance != null && GameLoop.Instance.BossActive)
+            {
+                if (_boss == null) _boss = FindFirstObjectByType<BossController>();
+                if (_boss != null && _boss.Health != null)
+                {
+                    _bossBarRoot.SetActive(true);
+                    _bossBar.value = _boss.Health.CurrentHull / Mathf.Max(1f, _boss.Health.MaxHull);
+                }
+            }
+            else if (_bossBarRoot != null)
+            {
+                _bossBarRoot.SetActive(false);
+            }
+        }
+
+        private void OnPlayerHealthChanged(float hull, float maxHull, float shield, float maxShield)
+        {
+            if (_hullBar != null) _hullBar.value = hull / Mathf.Max(1f, maxHull);
+            if (_shieldBar != null) _shieldBar.value = maxShield > 0f ? shield / maxShield : 0f;
+            if (_hullText != null) _hullText.text = $"{Mathf.CeilToInt(hull)}";
+            if (_shieldText != null) _shieldText.text = $"{Mathf.CeilToInt(shield)}";
+        }
+
+        private void OnXpChanged(int level, int cur, int req)
+        {
+            if (_levelText != null) _levelText.text = $"LV {level}";
+            if (_xpBar != null) _xpBar.value = (float)cur / Mathf.Max(1, req);
+        }
+
+        private void OnWaveChanged(int wave, int total)
+        {
+            if (_waveText != null)
+                _waveText.text = GameLoop.Instance != null && GameLoop.Instance.BossActive ? "BOSS: MOTHERSHIP" : $"WAVE {wave}/{total}";
+        }
+
+        private void OnStateChanged(RunState state)
+        {
+            _startPanel.SetActive(state == RunState.Ready);
+            _levelUpPanel.SetActive(state == RunState.LevelUp);
+            _endPanel.SetActive(state == RunState.Won || state == RunState.Lost);
+
+            if (state == RunState.LevelUp && _upgrades != null)
+            {
+                _upgrades.RollChoices();
+                RefreshChoices();
+            }
+            else if (state == RunState.Won || state == RunState.Lost)
+            {
+                _endTitle.text = state == RunState.Won ? "VICTORY!" : "SHIP DESTROYED";
+                _endTitle.color = state == RunState.Won ? Palette.GoldAccent : Palette.EnemyPrimary;
+                _endScore.text = $"SCORE: {GameLoop.Instance?.Score ?? 0}";
+            }
+        }
+
+        private void RefreshChoices()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                if (i < _upgrades.CurrentChoices.Count)
+                {
+                    var opt = _upgrades.CurrentChoices[i];
+                    _choiceTitles[i].text = $"[{opt.rarity}] {opt.title}";
+                    _choiceDescs[i].text = opt.description;
+                }
+            }
+        }
+
+        private void BuildHudHierarchy()
+        {
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080, 1920);
+            scaler.matchWidthOrHeight = 0.5f;
+            gameObject.AddComponent<GraphicRaycaster>();
+
+            // Top HUD bar
+            var topBar = CreatePanel("TopBar", transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -150f), new Vector2(0f, 0f), new Color(0.04f, 0.06f, 0.14f, 0.78f));
+            _hullBar = CreateBar("HullBar", topBar.transform, new Vector2(30, -35), new Vector2(460, 26), Palette.EnemyPrimary);
+            _hullText = CreateLabel("HullText", topBar.transform, new Vector2(500, -35), new Vector2(100, 32), "125", 24, Palette.UiText);
+
+            _shieldBar = CreateBar("ShieldBar", topBar.transform, new Vector2(600, -35), new Vector2(360, 26), Palette.PlayerLaser);
+            _shieldText = CreateLabel("ShieldText", topBar.transform, new Vector2(975, -35), new Vector2(90, 32), "40", 24, Palette.UiText);
+
+            _levelText = CreateLabel("LevelText", topBar.transform, new Vector2(30, -90), new Vector2(110, 34), "LV 1", 26, Palette.GoldAccent);
+            _xpBar = CreateBar("XpBar", topBar.transform, new Vector2(145, -90), new Vector2(345, 22), Palette.XpGem);
+            _scoreText = CreateLabel("ScoreText", topBar.transform, new Vector2(540, -90), new Vector2(240, 34), "★ 0", 26, Palette.GoldAccent);
+            _waveText = CreateLabel("WaveText", topBar.transform, new Vector2(790, -90), new Vector2(260, 34), "WAVE 1/3", 24, Palette.UiText);
+
+            // Boss HP bar
+            _bossBarRoot = CreatePanel("BossBarRoot", transform, new Vector2(0.15f, 1f), new Vector2(0.85f, 1f), new Vector2(0f, -210f), new Vector2(0f, -165f), new Color(0.15f, 0.04f, 0.12f, 0.85f));
+            _bossBar = CreateBar("BossBar", _bossBarRoot.transform, new Vector2(16, -22), new Vector2(720, 22), Palette.BossAccent);
+            _bossBarRoot.SetActive(false);
+
+            // EMP Button bottom right
+            _empButton = CreateButton("EmpButton", transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-115f, 115f), new Vector2(150f, 150f), Palette.HullSecondary, out _empText);
+            _empText.text = "EMP\nREADY";
+            _empText.fontSize = 24;
+            _empButton.onClick.AddListener(() => _player?.TriggerEmpPulse());
+
+            // Start Overlay
+            _startPanel = CreatePanel("StartPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.05f, 0.12f, 0.85f));
+            var title = CreateCenteredLabel("Title", _startPanel.transform, new Vector2(0, 180), new Vector2(880, 120), "SPACE SHOOTER 3D", 64, Palette.PlayerLaser);
+            title.fontStyle = FontStyles.Bold;
+            CreateCenteredLabel("Subtitle", _startPanel.transform, new Vector2(0, 80), new Vector2(860, 80), "Kéo chuột / chạm để bay · Súng tự động bắn · Space: EMP", 28, Palette.UiText);
+            var startBtn = CreateButton("StartBtn", _startPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -80), new Vector2(380, 96), Palette.XpGem, out TMP_Text startLbl);
+            startLbl.text = "START MISSION";
+            startLbl.color = Palette.VoidBg;
+            startLbl.fontSize = 34;
+            startLbl.fontStyle = FontStyles.Bold;
+            startBtn.onClick.AddListener(() => GameLoop.Instance?.StartRun());
+
+            // Level Up 1-of-3 Panel
+            _levelUpPanel = CreatePanel("LevelUpPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.04f, 0.10f, 0.88f));
+            var lvlHeader = CreateCenteredLabel("LvlHeader", _levelUpPanel.transform, new Vector2(0, 420), new Vector2(700, 90), "LEVEL UP!", 58, Palette.GoldAccent);
+            lvlHeader.fontStyle = FontStyles.Bold;
+            CreateCenteredLabel("LvlSub", _levelUpPanel.transform, new Vector2(0, 345), new Vector2(700, 50), "Chọn 1 nâng cấp", 28, Palette.UiText);
+
+            for (int i = 0; i < 3; i++)
+            {
+                int idx = i;
+                float y = 180f - i * 195f;
+                _choiceButtons[i] = CreateButton($"Choice_{i}", _levelUpPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, y), new Vector2(760, 160), Palette.UiPanel, out _);
+                _choiceTitles[i] = CreateCenteredLabel($"ChoiceTitle_{i}", _choiceButtons[i].transform, new Vector2(0, 32), new Vector2(700, 50), "Upgrade", 30, Palette.PlayerLaser);
+                _choiceDescs[i] = CreateCenteredLabel($"ChoiceDesc_{i}", _choiceButtons[i].transform, new Vector2(0, -25), new Vector2(700, 60), "Description", 24, Palette.UiText);
+                _choiceButtons[i].onClick.AddListener(() => _upgrades?.Choose(idx));
+            }
+
+            var rerollBtn = CreateButton("RerollBtn", _levelUpPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -390), new Vector2(360, 80), Palette.HullSecondary, out TMP_Text rerollLbl);
+            rerollLbl.text = "REROLL CHOICES";
+            rerollLbl.fontSize = 26;
+            rerollBtn.onClick.AddListener(() => { _upgrades?.RollChoices(); RefreshChoices(); });
+
+            // End Panel
+            _endPanel = CreatePanel("EndPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.04f, 0.10f, 0.90f));
+            _endTitle = CreateCenteredLabel("EndTitle", _endPanel.transform, new Vector2(0, 140), new Vector2(800, 110), "VICTORY!", 64, Palette.GoldAccent);
+            _endTitle.fontStyle = FontStyles.Bold;
+            _endScore = CreateCenteredLabel("EndScore", _endPanel.transform, new Vector2(0, 30), new Vector2(600, 70), "SCORE: 0", 38, Palette.UiText);
+            var restartBtn = CreateButton("RestartBtn", _endPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -110), new Vector2(360, 92), Palette.PlayerLaser, out TMP_Text restartLbl);
+            restartLbl.text = "PLAY AGAIN";
+            restartLbl.color = Palette.VoidBg;
+            restartLbl.fontSize = 32;
+            restartLbl.fontStyle = FontStyles.Bold;
+            restartBtn.onClick.AddListener(() => GameLoop.Instance?.RestartRun());
+        }
+
+        private GameObject CreatePanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+            go.GetComponent<Image>().color = color;
+            return go;
+        }
+
+        private Slider CreateBar(string name, Transform parent, Vector2 pos, Vector2 size, Color fillColor)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Slider));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            go.GetComponent<Image>().color = new Color(0.12f, 0.16f, 0.28f, 0.9f);
+
+            var fillArea = new GameObject("FillArea", typeof(RectTransform));
+            fillArea.transform.SetParent(go.transform, false);
+            var faRt = fillArea.GetComponent<RectTransform>();
+            faRt.anchorMin = Vector2.zero;
+            faRt.anchorMax = Vector2.one;
+            faRt.offsetMin = Vector2.zero;
+            faRt.offsetMax = Vector2.zero;
+
+            var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            fill.transform.SetParent(fillArea.transform, false);
+            var fRt = fill.GetComponent<RectTransform>();
+            fRt.anchorMin = Vector2.zero;
+            fRt.anchorMax = Vector2.one;
+            fRt.offsetMin = Vector2.zero;
+            fRt.offsetMax = Vector2.zero;
+            fill.GetComponent<Image>().color = fillColor;
+
+            var slider = go.GetComponent<Slider>();
+            slider.fillRect = fRt;
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = 1f;
+            slider.interactable = false;
+            return slider;
+        }
+
+        private TMP_Text CreateLabel(string name, Transform parent, Vector2 pos, Vector2 size, string text, float fontSize, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+
+            var tmp = go.GetComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.color = color;
+            tmp.alignment = TextAlignmentOptions.MidlineLeft;
+            return tmp;
+        }
+
+        private TMP_Text CreateCenteredLabel(string name, Transform parent, Vector2 pos, Vector2 size, string text, float fontSize, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+
+            var tmp = go.GetComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.color = color;
+            tmp.alignment = TextAlignmentOptions.Center;
+            return tmp;
+        }
+
+        private Button CreateButton(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size, Color bgColor, out TMP_Text label)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            go.GetComponent<Image>().color = bgColor;
+
+            label = CreateCenteredLabel("Label", go.transform, Vector2.zero, size - new Vector2(20, 10), "", 28, Palette.UiText);
+            return go.GetComponent<Button>();
+        }
+    }
+}
