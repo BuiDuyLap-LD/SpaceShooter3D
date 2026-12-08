@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using SpaceShooter3D.Combat;
 using SpaceShooter3D.Core;
+using SpaceShooter3D.Progression;
 using SpaceShooter3D.VFX;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -61,13 +62,21 @@ namespace SpaceShooter3D.Player
         private void Awake()
         {
             _health = GetComponent<HealthComponent>();
-            _health.Configure(125f, 40f);
+            ApplyProfileStats();
             _health.Died += OnPlayerDied;
             if (GetComponent<HitFeedback>() == null) gameObject.AddComponent<HitFeedback>();
             _thrusterVfx = GetComponent<EngineThrusterVfx>();
             if (_thrusterVfx == null) _thrusterVfx = gameObject.AddComponent<EngineThrusterVfx>();
             _mainCam = Camera.main;
             _lastPos = transform.position;
+        }
+
+        public void ApplyProfileStats()
+        {
+            if (_health != null)
+                _health.Configure(PlayerProfile.GetEffectiveHull(), PlayerProfile.GetTierInfo(1).shield);
+            baseDamage = PlayerProfile.GetEffectiveDamage();
+            FireRateMultiplier = PlayerProfile.GetEffectiveFireRateMultiplier();
         }
 
         private void OnDestroy()
@@ -102,6 +111,7 @@ namespace SpaceShooter3D.Player
             if (!_enteredCombat)
             {
                 _enteredCombat = true;
+                ApplyProfileStats();
                 transform.position = new Vector3(0f, 0f, -5f);
                 transform.rotation = Quaternion.identity;
                 _lastPos = transform.position;

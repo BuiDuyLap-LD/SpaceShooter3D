@@ -38,10 +38,20 @@ namespace SpaceShooter3D.UI
         private TMP_Text _shipStatusBadge;
         private TMP_Text _shipStatsText;
         private TMP_Text _shipPerkText;
+        private Button _openUpgradeBtn;
         private Button _playButton;
         private readonly Button[] _tierButtons = new Button[5];
         private readonly Image[] _tierButtonImages = new Image[5];
         private int _previewTier = 1;
+
+        // Separate Ship Upgrade Screen (Tier 1)
+        private GameObject _upgradeScreenPanel;
+        private TMP_Text _upgradeCoinText;
+        private readonly TMP_Text[] _statLevelTexts = new TMP_Text[3];
+        private readonly TMP_Text[] _statValueTexts = new TMP_Text[3];
+        private readonly Slider[] _statBars = new Slider[3];
+        private readonly Button[] _statUpgradeBtns = new Button[3];
+        private readonly TMP_Text[] _statBtnLabels = new TMP_Text[3];
 
         // Modals & Overlays
         private GameObject _levelUpPanel;
@@ -243,6 +253,8 @@ namespace SpaceShooter3D.UI
             bool isCombat = state == RunState.Running || state == RunState.LevelUp;
 
             _startPanel.SetActive(isHome);
+            if (!isHome && _upgradeScreenPanel != null)
+                _upgradeScreenPanel.SetActive(false);
             _topBar.SetActive(isCombat);
             _empButton.gameObject.SetActive(isCombat);
             _levelUpPanel.SetActive(state == RunState.LevelUp);
@@ -295,15 +307,21 @@ namespace SpaceShooter3D.UI
 
             if (_shipStatsText != null)
             {
+                float hull = info.tier == 1 ? PlayerProfile.GetEffectiveHull() : info.hull;
+                float dmg = info.tier == 1 ? PlayerProfile.GetEffectiveDamage() : info.damage;
+                float fr = info.tier == 1 ? PlayerProfile.GetEffectiveFireRateDisplay() : info.fireRate;
                 _shipStatsText.text =
-                    $"Hull: {info.hull:0}   |   Shield: {info.shield:0}\n" +
-                    $"Damage: {info.damage:0}   |   Fire Rate: {info.fireRate:0.0}/s";
+                    $"Hull: {hull:0}   |   Shield: {info.shield:0}\n" +
+                    $"Damage: {dmg:0}   |   Fire Rate: {fr:0.0}/s";
             }
 
             if (_shipPerkText != null)
             {
                 _shipPerkText.text = $"Đặc quyền: {info.perkTitle}\n{info.perkDescription}";
             }
+
+            if (_openUpgradeBtn != null)
+                _openUpgradeBtn.interactable = info.isUnlocked;
 
             if (_playButton != null)
             {
@@ -414,12 +432,21 @@ namespace SpaceShooter3D.UI
                 _tierButtons[i].onClick.AddListener(() => SelectPreviewTier(tierNum));
             }
 
-            _playButton = CreateButton("StartBtn", hangarCard.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -195f), new Vector2(480, 96), Palette.XpGem, out TMP_Text startLbl);
+            _openUpgradeBtn = CreateButton("OpenUpgradeBtn", hangarCard.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-215f, -195f), new Vector2(400, 96), Palette.GoldAccent, out TMP_Text upgLbl);
+            upgLbl.text = "NÂNG CẤP VŨ KHÍ";
+            upgLbl.color = Palette.VoidBg;
+            upgLbl.fontSize = 28;
+            upgLbl.fontStyle = FontStyles.Bold;
+            _openUpgradeBtn.onClick.AddListener(OpenUpgradeScreen);
+
+            _playButton = CreateButton("StartBtn", hangarCard.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(215f, -195f), new Vector2(400, 96), Palette.XpGem, out TMP_Text startLbl);
             startLbl.text = "CHIẾN ĐẤU (60s)";
             startLbl.color = Palette.VoidBg;
-            startLbl.fontSize = 34;
+            startLbl.fontSize = 30;
             startLbl.fontStyle = FontStyles.Bold;
             _playButton.onClick.AddListener(() => GameLoop.Instance?.StartRun());
+
+            BuildUpgradeScreen();
 
             // Level Up 1-of-3 Panel (kept intact for future Roguelite re-enable)
             _levelUpPanel = CreatePanel("LevelUpPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.04f, 0.10f, 0.88f));
@@ -556,6 +583,121 @@ namespace SpaceShooter3D.UI
 
             label = CreateCenteredLabel("Label", go.transform, Vector2.zero, size - new Vector2(20, 10), "", 28, Palette.UiText);
             return go.GetComponent<Button>();
+        }
+
+        private void OpenUpgradeScreen()
+        {
+            _startPanel.SetActive(false);
+            _upgradeScreenPanel.SetActive(true);
+            RefreshUpgradeScreen();
+        }
+
+        private void CloseUpgradeScreen()
+        {
+            _upgradeScreenPanel.SetActive(false);
+            _startPanel.SetActive(true);
+            if (_homeCoinText != null)
+                _homeCoinText.text = $"COIN: {PlayerProfile.Coins}";
+            SelectPreviewTier(1);
+        }
+
+        private void BuildUpgradeScreen()
+        {
+            _upgradeScreenPanel = CreatePanel("UpgradeScreenPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.05f, 0.12f, 0.94f));
+
+            var header = CreatePanel("UpgradeHeader", _upgradeScreenPanel.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -210f), new Vector2(0f, 0f), new Color(0.06f, 0.09f, 0.20f, 0.95f));
+            var backBtn = CreateButton("BackFromUpgradeBtn", header.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(120f, 0f), new Vector2(180f, 76f), Palette.HullSecondary, out TMP_Text backLbl);
+            backLbl.text = "← QUAY LẠI";
+            backLbl.fontSize = 24;
+            backBtn.onClick.AddListener(CloseUpgradeScreen);
+
+            var title = CreateCenteredLabel("UpgradeTitle", header.transform, new Vector2(60f, 26f), new Vector2(720, 60), "NÂNG CẤP PHI THUYỀN CẤP 1", 36, Palette.PlayerLaser);
+            title.fontStyle = FontStyles.Bold;
+            _upgradeCoinText = CreateCenteredLabel("UpgradeCoins", header.transform, new Vector2(60f, -34f), new Vector2(500, 48), "COIN: 0", 30, Palette.GoldAccent);
+            _upgradeCoinText.fontStyle = FontStyles.Bold;
+
+            string[] statNames = { "MÁU (HULL)", "TỐC ĐỘ BẮN (FIRE RATE)", "SÁT THƯƠNG (DAMAGE)" };
+            Color[] barColors = { Palette.EnemyPrimary, Palette.PlayerLaser, Palette.GoldAccent };
+            ShipStatType[] statTypes = { ShipStatType.Hull, ShipStatType.FireRate, ShipStatType.Damage };
+
+            for (int i = 0; i < 3; i++)
+            {
+                float y = 240f - i * 310f;
+                var card = CreatePanel($"UpgradeCard_{i}", _upgradeScreenPanel.transform, new Vector2(0.06f, 0.5f), new Vector2(0.94f, 0.5f), new Vector2(0f, y - 125f), new Vector2(0f, y + 125f), Palette.UiPanel);
+
+                var nameLbl = CreateLabel($"StatName_{i}", card.transform, new Vector2(36, -42), new Vector2(460, 46), statNames[i], 30, Palette.UiText);
+                nameLbl.fontStyle = FontStyles.Bold;
+
+                _statLevelTexts[i] = CreateLabel($"StatLv_{i}", card.transform, new Vector2(520, -42), new Vector2(180, 46), "LV 0/5", 28, Palette.GoldAccent);
+                _statValueTexts[i] = CreateLabel($"StatVal_{i}", card.transform, new Vector2(36, -104), new Vector2(580, 44), "", 26, Palette.PlayerLaser);
+
+                _statBars[i] = CreateBar($"StatBar_{i}", card.transform, new Vector2(36, -172), new Vector2(560, 28), barColors[i]);
+                _statBars[i].maxValue = PlayerProfile.MaxStatLevel;
+
+                ShipStatType capturedStat = statTypes[i];
+                _statUpgradeBtns[i] = CreateButton($"StatBuyBtn_{i}", card.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-155f, 0f), new Vector2(250f, 130f), Palette.XpGem, out _statBtnLabels[i]);
+                _statBtnLabels[i].color = Palette.VoidBg;
+                _statBtnLabels[i].fontSize = 24;
+                _statBtnLabels[i].fontStyle = FontStyles.Bold;
+                _statUpgradeBtns[i].onClick.AddListener(() =>
+                {
+                    if (PlayerProfile.TryUpgradeStat(capturedStat))
+                    {
+                        SpaceAudio.Instance?.PlayLevelUp();
+                        _player?.ApplyProfileStats();
+                        RefreshUpgradeScreen();
+                    }
+                });
+            }
+
+            _upgradeScreenPanel.SetActive(false);
+        }
+
+        private void RefreshUpgradeScreen()
+        {
+            if (_upgradeCoinText != null)
+                _upgradeCoinText.text = $"COIN: {PlayerProfile.Coins}";
+
+            ShipStatType[] statTypes = { ShipStatType.Hull, ShipStatType.FireRate, ShipStatType.Damage };
+            for (int i = 0; i < 3; i++)
+            {
+                ShipStatType st = statTypes[i];
+                int lv = PlayerProfile.GetStatLevel(st);
+                bool isMax = lv >= PlayerProfile.MaxStatLevel;
+                int cost = PlayerProfile.GetNextUpgradeCost(st);
+                bool canAfford = PlayerProfile.CanAffordUpgrade(st);
+
+                _statLevelTexts[i].text = $"LV {lv}/{PlayerProfile.MaxStatLevel}";
+                _statBars[i].value = lv;
+
+                if (st == ShipStatType.Hull)
+                {
+                    float cur = PlayerProfile.GetEffectiveHull();
+                    _statValueTexts[i].text = isMax ? $"Hiện tại: {cur:0} (TỐI ĐA)" : $"Hiện tại: {cur:0}  →  {cur + 25:0}";
+                }
+                else if (st == ShipStatType.FireRate)
+                {
+                    float cur = PlayerProfile.GetEffectiveFireRateDisplay();
+                    float next = PlayerProfile.Tiers[0].fireRate * (1f + (lv + 1) * 0.10f);
+                    _statValueTexts[i].text = isMax ? $"Hiện tại: {cur:0.0}/s (TỐI ĐA)" : $"Hiện tại: {cur:0.0}/s  →  {next:0.0}/s";
+                }
+                else
+                {
+                    float cur = PlayerProfile.GetEffectiveDamage();
+                    _statValueTexts[i].text = isMax ? $"Hiện tại: {cur:0} (TỐI ĐA)" : $"Hiện tại: {cur:0}  →  {cur + 4:0}";
+                }
+
+                if (isMax)
+                {
+                    _statBtnLabels[i].text = "TỐI ĐA";
+                    _statUpgradeBtns[i].interactable = false;
+                }
+                else
+                {
+                    _statBtnLabels[i].text = $"NÂNG CẤP\n{cost} COIN";
+                    _statUpgradeBtns[i].interactable = canAfford;
+                }
+            }
         }
     }
 }

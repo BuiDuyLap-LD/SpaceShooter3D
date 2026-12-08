@@ -18,13 +18,26 @@ namespace SpaceShooter3D.Progression
         public int upgradeCost;
     }
 
+    public enum ShipStatType
+    {
+        Hull,
+        FireRate,
+        Damage
+    }
+
     /// <summary>
-    /// Persistent player profile (Coin wallet, unlocked ship tier 1..5) stored in PlayerPrefs.
+    /// Persistent player profile (Coin wallet, unlocked ship tier 1..5, Tier 1 stat upgrades) stored in PlayerPrefs.
     /// </summary>
     public static class PlayerProfile
     {
         private const string CoinsKey = "SS3D_Coins";
         private const string TierKey = "SS3D_ShipTier";
+        private const string HullLvKey = "SS3D_T1_HullLv";
+        private const string FireRateLvKey = "SS3D_T1_FireRateLv";
+        private const string DamageLvKey = "SS3D_T1_DamageLv";
+
+        public const int MaxStatLevel = 5;
+        private static readonly int[] UpgradeCosts = { 50, 100, 175, 275, 400 };
 
         public static readonly ShipTierInfo[] Tiers =
         {
@@ -126,5 +139,50 @@ namespace SpaceShooter3D.Progression
             if (amount <= 0) return;
             Coins += amount;
         }
+
+        public static int GetStatLevel(ShipStatType stat)
+        {
+            string key = GetStatKey(stat);
+            return Mathf.Clamp(PlayerPrefs.GetInt(key, 0), 0, MaxStatLevel);
+        }
+
+        public static int GetNextUpgradeCost(ShipStatType stat)
+        {
+            int lv = GetStatLevel(stat);
+            if (lv >= MaxStatLevel) return 0;
+            return UpgradeCosts[lv];
+        }
+
+        public static bool CanAffordUpgrade(ShipStatType stat)
+        {
+            int lv = GetStatLevel(stat);
+            return lv < MaxStatLevel && Coins >= UpgradeCosts[lv];
+        }
+
+        public static bool TryUpgradeStat(ShipStatType stat)
+        {
+            int lv = GetStatLevel(stat);
+            if (lv >= MaxStatLevel) return false;
+            int cost = UpgradeCosts[lv];
+            if (Coins < cost) return false;
+
+            Coins -= cost;
+            PlayerPrefs.SetInt(GetStatKey(stat), lv + 1);
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        public static float GetEffectiveHull() => Tiers[0].hull + GetStatLevel(ShipStatType.Hull) * 25f;
+        public static float GetEffectiveDamage() => Tiers[0].damage + GetStatLevel(ShipStatType.Damage) * 4f;
+        public static float GetEffectiveFireRateMultiplier() => 1f + GetStatLevel(ShipStatType.FireRate) * 0.10f;
+        public static float GetEffectiveFireRateDisplay() => Tiers[0].fireRate * GetEffectiveFireRateMultiplier();
+
+        private static string GetStatKey(ShipStatType stat) => stat switch
+        {
+            ShipStatType.Hull => HullLvKey,
+            ShipStatType.FireRate => FireRateLvKey,
+            ShipStatType.Damage => DamageLvKey,
+            _ => HullLvKey
+        };
     }
 }
