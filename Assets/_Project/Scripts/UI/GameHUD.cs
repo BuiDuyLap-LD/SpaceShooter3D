@@ -53,6 +53,18 @@ namespace SpaceShooter3D.UI
         private readonly Button[] _statUpgradeBtns = new Button[3];
         private readonly TMP_Text[] _statBtnLabels = new TMP_Text[3];
 
+        // Separate Campaign Map Screen (5 Stages)
+        private GameObject _campaignPanel;
+        private TMP_Text _campaignProgressText;
+        private TMP_Text _campaignCoinText;
+        private TMP_Text _campaignDetailText;
+        private Button _launchStageBtn;
+        private TMP_Text _launchStageLbl;
+        private readonly Button[] _stageNodeBtns = new Button[5];
+        private readonly Image[] _stageNodeImgs = new Image[5];
+        private readonly TMP_Text[] _stageNodeLabels = new TMP_Text[5];
+        private int _selectedStage = 1;
+
         // Modals & Overlays
         private GameObject _levelUpPanel;
         private GameObject _endPanel;
@@ -258,6 +270,8 @@ namespace SpaceShooter3D.UI
             _startPanel.SetActive(isHome);
             if (!isHome && _upgradeScreenPanel != null)
                 _upgradeScreenPanel.SetActive(false);
+            if (!isHome && _campaignPanel != null)
+                _campaignPanel.SetActive(false);
             _topBar.SetActive(isCombat);
             _empButton.gameObject.SetActive(isCombat);
             _levelUpPanel.SetActive(state == RunState.LevelUp);
@@ -450,13 +464,14 @@ namespace SpaceShooter3D.UI
             _openUpgradeBtn.onClick.AddListener(OpenUpgradeScreen);
 
             _playButton = CreateButton("StartBtn", hangarCard.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(215f, -195f), new Vector2(400, 96), Palette.XpGem, out TMP_Text startLbl);
-            startLbl.text = "CHIẾN ĐẤU (60s)";
+            startLbl.text = "BẢN ĐỒ MÀN CHƠI";
             startLbl.color = Palette.VoidBg;
-            startLbl.fontSize = 30;
+            startLbl.fontSize = 28;
             startLbl.fontStyle = FontStyles.Bold;
-            _playButton.onClick.AddListener(() => GameLoop.Instance?.StartRun());
+            _playButton.onClick.AddListener(OpenCampaignScreen);
 
             BuildUpgradeScreen();
+            BuildCampaignScreen();
 
             // Level Up 1-of-3 Panel (kept intact for future Roguelite re-enable)
             _levelUpPanel = CreatePanel("LevelUpPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.04f, 0.10f, 0.88f));
@@ -668,6 +683,168 @@ namespace SpaceShooter3D.UI
             }
 
             _upgradeScreenPanel.SetActive(false);
+        }
+
+        private void OpenCampaignScreen()
+        {
+            _startPanel.SetActive(false);
+            _campaignPanel.SetActive(true);
+            RefreshCampaignScreen();
+        }
+
+        private void CloseCampaignScreen()
+        {
+            _campaignPanel.SetActive(false);
+            _startPanel.SetActive(true);
+            if (_homeCoinText != null)
+                _homeCoinText.text = $"COIN: {PlayerProfile.Coins}";
+        }
+
+        private void BuildCampaignScreen()
+        {
+            _campaignPanel = CreatePanel("CampaignPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.04f, 0.11f, 0.95f));
+
+            var header = CreatePanel("CampaignHeader", _campaignPanel.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -220f), new Vector2(0f, 0f), new Color(0.05f, 0.08f, 0.18f, 0.96f));
+            var backBtn = CreateButton("BackFromCampaignBtn", header.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(120f, 25f), new Vector2(180f, 74f), Palette.HullSecondary, out TMP_Text backLbl);
+            backLbl.text = "← QUAY LẠI";
+            backLbl.fontSize = 24;
+            backBtn.onClick.AddListener(CloseCampaignScreen);
+
+            var title = CreateCenteredLabel("CampaignTitle", header.transform, new Vector2(60f, 40f), new Vector2(640, 56), "| CAMPAIGN · WORLD 1", 36, Palette.UiText);
+            title.fontStyle = FontStyles.Bold;
+            _campaignProgressText = CreateCenteredLabel("CampaignProg", header.transform, new Vector2(-120f, -35f), new Vector2(420, 44), "EARTH ORBIT · 0/5", 25, Palette.XpGem);
+            _campaignCoinText = CreateCenteredLabel("CampaignCoins", header.transform, new Vector2(240f, -35f), new Vector2(300, 44), "COIN: 0", 26, Palette.GoldAccent);
+
+            // Zig-zag node coordinates (bottom 1-1 -> top 1-5 Boss, matching reference screenshot)
+            Vector2[] nodePos =
+            {
+                new Vector2(-200f, -380f), // 1-1
+                new Vector2(200f, -190f),  // 1-2
+                new Vector2(-200f, 0f),    // 1-3
+                new Vector2(200f, 190f),   // 1-4
+                new Vector2(0f, 390f)      // 1-5 Boss
+            };
+
+            // Golden path connectors between consecutive nodes
+            for (int i = 0; i < nodePos.Length - 1; i++)
+            {
+                Vector2 a = nodePos[i];
+                Vector2 b = nodePos[i + 1];
+                Vector2 mid = (a + b) * 0.5f;
+                Vector2 diff = b - a;
+                float len = diff.magnitude;
+                float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
+
+                var line = new GameObject($"PathLine_{i + 1}", typeof(RectTransform), typeof(Image));
+                line.transform.SetParent(_campaignPanel.transform, false);
+                var rt = line.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = mid;
+                rt.sizeDelta = new Vector2(len, 10f);
+                rt.localRotation = Quaternion.Euler(0f, 0f, angle);
+                line.GetComponent<Image>().color = new Color(Palette.GoldAccent.r, Palette.GoldAccent.g, Palette.GoldAccent.b, 0.65f);
+            }
+
+            // 5 Stage Nodes
+            for (int i = 0; i < 5; i++)
+            {
+                int stageNum = i + 1;
+                CampaignStageInfo st = PlayerProfile.CampaignStages[i];
+                Vector2 sz = st.isBossStage ? new Vector2(360f, 128f) : new Vector2(330f, 112f);
+
+                _stageNodeBtns[i] = CreateButton($"StageNode_{stageNum}", _campaignPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), nodePos[i], sz, Palette.UiPanel, out _stageNodeLabels[i]);
+                _stageNodeImgs[i] = _stageNodeBtns[i].GetComponent<Image>();
+                _stageNodeLabels[i].fontSize = 22;
+                _stageNodeBtns[i].onClick.AddListener(() => SelectCampaignStage(stageNum));
+            }
+
+            // Bottom detail & Launch bar
+            var footer = CreatePanel("CampaignFooter", _campaignPanel.transform, new Vector2(0.05f, 0f), new Vector2(0.95f, 0f), new Vector2(0f, 36f), new Vector2(0f, 290f), new Color(0.05f, 0.08f, 0.18f, 0.94f));
+            _campaignDetailText = CreateCenteredLabel("CampaignDetail", footer.transform, new Vector2(0f, 52f), new Vector2(880, 96), "", 24, Palette.UiText);
+            _launchStageBtn = CreateButton("LaunchStageBtn", footer.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -62f), new Vector2(460f, 90f), Palette.XpGem, out _launchStageLbl);
+            _launchStageLbl.color = Palette.VoidBg;
+            _launchStageLbl.fontSize = 30;
+            _launchStageLbl.fontStyle = FontStyles.Bold;
+            _launchStageBtn.onClick.AddListener(() =>
+            {
+                PlayerProfile.SelectedStage = _selectedStage;
+                GameLoop.Instance?.StartRun();
+            });
+
+            _campaignPanel.SetActive(false);
+        }
+
+        private void RefreshCampaignScreen()
+        {
+            if (_campaignCoinText != null)
+                _campaignCoinText.text = $"COIN: {PlayerProfile.Coins}";
+            if (_campaignProgressText != null)
+                _campaignProgressText.text = $"EARTH ORBIT · {PlayerProfile.GetCompletedStageCount()}/5";
+
+            for (int i = 0; i < 5; i++)
+            {
+                CampaignStageInfo st = PlayerProfile.CampaignStages[i];
+                bool unlocked = PlayerProfile.IsStageUnlocked(st.stageIndex);
+                bool completed = PlayerProfile.IsStageCompleted(st.stageIndex);
+                int best = PlayerProfile.GetStageBestScore(st.stageIndex);
+
+                string statusLine;
+                if (!st.isImplemented)
+                    statusLine = unlocked ? "Đang cập nhật" : "Chưa mở khóa";
+                else if (completed)
+                    statusLine = $"✓ Đã qua · Best: {best}";
+                else
+                    statusLine = "Sẵn sàng!";
+
+                string bossTag = st.isBossStage ? " [BOSS]" : "";
+                _stageNodeLabels[i].text = $"{st.code} {st.stageName}{bossTag}\n{statusLine}";
+                _stageNodeLabels[i].color = (unlocked && st.isImplemented) ? Palette.UiText : new Color(0.65f, 0.70f, 0.80f, 0.9f);
+
+                _stageNodeImgs[i].color = (unlocked && st.isImplemented)
+                    ? Palette.HullSecondary
+                    : (st.isBossStage ? new Color(0.22f, 0.08f, 0.18f, 0.92f) : new Color(0.10f, 0.13f, 0.22f, 0.92f));
+            }
+
+            SelectCampaignStage(PlayerProfile.SelectedStage);
+        }
+
+        private void SelectCampaignStage(int stageIndex)
+        {
+            _selectedStage = Mathf.Clamp(stageIndex, 1, 5);
+            CampaignStageInfo st = PlayerProfile.CampaignStages[_selectedStage - 1];
+            bool unlocked = PlayerProfile.IsStageUnlocked(st.stageIndex);
+            bool canPlay = unlocked && st.isImplemented;
+
+            for (int i = 0; i < 5; i++)
+            {
+                if (_stageNodeImgs[i] == null) continue;
+                bool isSel = (i + 1) == _selectedStage;
+                CampaignStageInfo nodeSt = PlayerProfile.CampaignStages[i];
+                bool nodePlayable = PlayerProfile.IsStageUnlocked(nodeSt.stageIndex) && nodeSt.isImplemented;
+                _stageNodeImgs[i].color = isSel
+                    ? (nodePlayable ? new Color(0.14f, 0.45f, 0.62f, 1f) : new Color(0.28f, 0.22f, 0.35f, 1f))
+                    : (nodePlayable ? Palette.HullSecondary : (nodeSt.isBossStage ? new Color(0.22f, 0.08f, 0.18f, 0.92f) : new Color(0.10f, 0.13f, 0.22f, 0.92f)));
+            }
+
+            if (canPlay)
+            {
+                _campaignDetailText.text = $"Màn {st.code}: {st.stageName}  ·  Thưởng qua màn: +{st.rewardCoins} Coin\nMục tiêu: Sinh tồn 60 giây hoặc hạ Boss";
+                _launchStageLbl.text = $"XUẤT KÍCH ({st.code})";
+                _launchStageBtn.interactable = true;
+            }
+            else if (!unlocked)
+            {
+                _campaignDetailText.text = $"Màn {st.code}: {st.stageName}  ·  Chưa mở khóa\nCần vượt qua màn {st.stageIndex - 1} trước (Nội dung đang cập nhật)";
+                _launchStageLbl.text = "CHƯA MỞ KHÓA";
+                _launchStageBtn.interactable = false;
+            }
+            else
+            {
+                _campaignDetailText.text = $"Màn {st.code}: {st.stageName}  ·  Đã mở khóa tiến độ!\nNội dung màn chơi mới đang được cập nhật";
+                _launchStageLbl.text = "ĐANG CẬP NHẬT";
+                _launchStageBtn.interactable = false;
+            }
         }
 
         private void RefreshUpgradeScreen()

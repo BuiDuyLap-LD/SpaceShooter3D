@@ -25,8 +25,19 @@ namespace SpaceShooter3D.Progression
         Damage
     }
 
+    [Serializable]
+    public struct CampaignStageInfo
+    {
+        public int stageIndex;
+        public string code;
+        public string stageName;
+        public bool isBossStage;
+        public bool isImplemented;
+        public int rewardCoins;
+    }
+
     /// <summary>
-    /// Persistent player profile (Coin wallet, unlocked ship tier 1..5, Tier 1 stat upgrades) stored in PlayerPrefs.
+    /// Persistent player profile (Coin wallet, unlocked ship tier 1..5, Tier 1 stat upgrades, Campaign 1..5) stored in PlayerPrefs.
     /// </summary>
     public static class PlayerProfile
     {
@@ -35,6 +46,17 @@ namespace SpaceShooter3D.Progression
         private const string HullLvKey = "SS3D_T1_HullLv";
         private const string FireRateLvKey = "SS3D_T1_FireRateLv";
         private const string DamageLvKey = "SS3D_T1_DamageLv";
+        private const string HighestStageKey = "SS3D_HighestStage";
+        private const string SelectedStageKey = "SS3D_SelectedStage";
+
+        public static readonly CampaignStageInfo[] CampaignStages =
+        {
+            new CampaignStageInfo { stageIndex = 1, code = "1-1", stageName = "Earth Orbit", isBossStage = false, isImplemented = true, rewardCoins = 150 },
+            new CampaignStageInfo { stageIndex = 2, code = "1-2", stageName = "Lunar Belt", isBossStage = false, isImplemented = false, rewardCoins = 200 },
+            new CampaignStageInfo { stageIndex = 3, code = "1-3", stageName = "Mars Outpost", isBossStage = false, isImplemented = false, rewardCoins = 260 },
+            new CampaignStageInfo { stageIndex = 4, code = "1-4", stageName = "Asteroid Storm", isBossStage = false, isImplemented = false, rewardCoins = 340 },
+            new CampaignStageInfo { stageIndex = 5, code = "1-5", stageName = "Invasion Core", isBossStage = true, isImplemented = false, rewardCoins = 500 }
+        };
 
         public const int MaxStatLevel = 5;
         private static readonly int[] UpgradeCosts = { 50, 100, 175, 275, 400 };
@@ -184,5 +206,48 @@ namespace SpaceShooter3D.Progression
             ShipStatType.Damage => DamageLvKey,
             _ => HullLvKey
         };
+
+        public static int HighestUnlockedStage
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(HighestStageKey, 1), 1, CampaignStages.Length);
+            private set
+            {
+                PlayerPrefs.SetInt(HighestStageKey, Mathf.Clamp(value, 1, CampaignStages.Length));
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static int SelectedStage
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(SelectedStageKey, 1), 1, CampaignStages.Length);
+            set
+            {
+                PlayerPrefs.SetInt(SelectedStageKey, Mathf.Clamp(value, 1, CampaignStages.Length));
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static bool IsStageUnlocked(int stageIndex) => stageIndex <= HighestUnlockedStage;
+        public static bool IsStageCompleted(int stageIndex) => PlayerPrefs.GetInt($"SS3D_StageDone_{stageIndex}", 0) == 1;
+        public static int GetStageBestScore(int stageIndex) => PlayerPrefs.GetInt($"SS3D_StageBest_{stageIndex}", 0);
+
+        public static int GetCompletedStageCount()
+        {
+            int count = 0;
+            for (int i = 1; i <= CampaignStages.Length; i++)
+                if (IsStageCompleted(i)) count++;
+            return count;
+        }
+
+        public static void MarkStageCompleted(int stageIndex, int score)
+        {
+            PlayerPrefs.SetInt($"SS3D_StageDone_{stageIndex}", 1);
+            int prevBest = GetStageBestScore(stageIndex);
+            if (score > prevBest)
+                PlayerPrefs.SetInt($"SS3D_StageBest_{stageIndex}", score);
+            if (stageIndex >= HighestUnlockedStage && stageIndex < CampaignStages.Length)
+                HighestUnlockedStage = stageIndex + 1;
+            PlayerPrefs.Save();
+        }
     }
 }

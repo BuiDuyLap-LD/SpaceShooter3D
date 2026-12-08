@@ -185,6 +185,10 @@ namespace SpaceShooter3D.Core
             _rewardsGranted = true;
             VictoryBonusAwarded = won ? victoryCoinBonus : 0;
             PlayerProfile.AddCoins(MatchCoins + VictoryBonusAwarded);
+            if (won)
+            {
+                PlayerProfile.MarkStageCompleted(PlayerProfile.SelectedStage, Score);
+            }
         }
 
         public void RestartRun()
