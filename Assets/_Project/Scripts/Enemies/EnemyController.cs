@@ -73,6 +73,7 @@ namespace SpaceShooter3D.Enemies
         {
             _health = GetComponent<HealthComponent>();
             _health.Died += OnEnemyDied;
+            if (GetComponent<HitFeedback>() == null) gameObject.AddComponent<HitFeedback>();
             _spawnX = transform.position.x;
             _phase = Random.Range(0f, Mathf.PI * 2f);
             _fireTimer = Random.Range(0.5f, fireInterval);

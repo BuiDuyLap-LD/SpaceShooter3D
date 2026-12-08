@@ -39,6 +39,7 @@ namespace SpaceShooter3D.Enemies
             _health = GetComponent<HealthComponent>();
             _health.Died += OnBossDied;
             _health.Damaged += OnBossDamaged;
+            if (GetComponent<HitFeedback>() == null) gameObject.AddComponent<HitFeedback>();
         }
 
         private void OnDestroy()

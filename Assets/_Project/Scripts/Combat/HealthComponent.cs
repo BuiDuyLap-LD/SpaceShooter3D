@@ -21,6 +21,7 @@ namespace SpaceShooter3D.Combat
 
         public event Action<float, float, float, float> HealthChanged; // hull, maxHull, shield, maxShield
         public event Action Damaged;
+        public event Action<float> DamagedAmount;
         public event Action Died;
 
         private float _lastDamageTime = -99f;
@@ -72,6 +73,7 @@ namespace SpaceShooter3D.Combat
 
             HealthChanged?.Invoke(CurrentHull, maxHull, CurrentShield, maxShield);
             Damaged?.Invoke();
+            DamagedAmount?.Invoke(amount);
 
             if (CurrentHull <= 0f)
             {

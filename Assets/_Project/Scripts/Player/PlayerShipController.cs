@@ -62,6 +62,7 @@ namespace SpaceShooter3D.Player
             _health = GetComponent<HealthComponent>();
             _health.Configure(125f, 40f);
             _health.Died += OnPlayerDied;
+            if (GetComponent<HitFeedback>() == null) gameObject.AddComponent<HitFeedback>();
             _thrusterVfx = GetComponent<EngineThrusterVfx>();
             if (_thrusterVfx == null) _thrusterVfx = gameObject.AddComponent<EngineThrusterVfx>();
             _mainCam = Camera.main;

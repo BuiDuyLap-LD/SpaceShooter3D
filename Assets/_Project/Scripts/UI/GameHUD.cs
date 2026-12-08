@@ -35,6 +35,9 @@ namespace SpaceShooter3D.UI
         private GameObject _bossBanner;
         private TMP_Text _bossBannerText;
         private float _bossBannerTimer;
+        private Image _damageFlashImg;
+        private float _damageFlashAlpha;
+        private float _scorePunchTimer;
         private TMP_Text _endTitle;
         private TMP_Text _endScore;
 
@@ -54,6 +57,7 @@ namespace SpaceShooter3D.UI
             {
                 _playerHealth = _player.GetComponent<HealthComponent>();
                 _playerHealth.HealthChanged += OnPlayerHealthChanged;
+                _playerHealth.Damaged += OnPlayerDamaged;
             }
 
             _upgrades = FindFirstObjectByType<UpgradeSystem>();
@@ -63,7 +67,7 @@ namespace SpaceShooter3D.UI
             if (GameLoop.Instance != null)
             {
                 GameLoop.Instance.StateChanged += OnStateChanged;
-                GameLoop.Instance.ScoreChanged += s => _scoreText.text = $"★ {s}";
+                GameLoop.Instance.ScoreChanged += OnScoreChanged;
                 GameLoop.Instance.XpChanged += OnXpChanged;
                 GameLoop.Instance.WaveChanged += OnWaveChanged;
                 OnStateChanged(GameLoop.Instance.State);
@@ -79,9 +83,26 @@ namespace SpaceShooter3D.UI
         private void OnDestroy()
         {
             if (_playerHealth != null)
+            {
                 _playerHealth.HealthChanged -= OnPlayerHealthChanged;
+                _playerHealth.Damaged -= OnPlayerDamaged;
+            }
             if (GameLoop.Instance != null)
                 GameLoop.Instance.StateChanged -= OnStateChanged;
+        }
+
+        private void OnPlayerDamaged()
+        {
+            _damageFlashAlpha = 0.28f;
+        }
+
+        private void OnScoreChanged(int score)
+        {
+            if (_scoreText != null)
+            {
+                _scoreText.text = $"★ {score}";
+                _scorePunchTimer = 0.16f;
+            }
         }
 
         private void Update()
@@ -127,6 +148,27 @@ namespace SpaceShooter3D.UI
                 _bossBannerTimer -= Time.deltaTime;
                 if (_bossBannerTimer <= 0f)
                     _bossBanner.SetActive(false);
+            }
+
+            if (_damageFlashImg != null && _damageFlashAlpha > 0f)
+            {
+                _damageFlashAlpha = Mathf.Max(0f, _damageFlashAlpha - Time.unscaledDeltaTime * 1.15f);
+                Color c = Palette.EnemyPrimary;
+                c.a = _damageFlashAlpha;
+                _damageFlashImg.color = c;
+            }
+
+            if (_scoreText != null)
+            {
+                if (_scorePunchTimer > 0f)
+                {
+                    _scorePunchTimer -= Time.unscaledDeltaTime;
+                    _scoreText.transform.localScale = Vector3.one * (1f + (_scorePunchTimer / 0.16f) * 0.22f);
+                }
+                else if (_scoreText.transform.localScale != Vector3.one)
+                {
+                    _scoreText.transform.localScale = Vector3.one;
+                }
             }
         }
 
@@ -206,6 +248,11 @@ namespace SpaceShooter3D.UI
             scaler.referenceResolution = new Vector2(1080, 1920);
             scaler.matchWidthOrHeight = 0.5f;
             gameObject.AddComponent<GraphicRaycaster>();
+
+            // Fullscreen red damage flash overlay (non-raycast)
+            var flashObj = CreatePanel("DamageFlash", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(Palette.EnemyPrimary.r, Palette.EnemyPrimary.g, Palette.EnemyPrimary.b, 0f));
+            _damageFlashImg = flashObj.GetComponent<Image>();
+            _damageFlashImg.raycastTarget = false;
 
             // Top HUD bar
             var topBar = CreatePanel("TopBar", transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -150f), new Vector2(0f, 0f), new Color(0.04f, 0.06f, 0.14f, 0.78f));
