@@ -298,22 +298,22 @@ namespace SpaceShooter3D.Player
             switch (upgradeId)
             {
                 case "cannon_dmg":
-                    DamageMultiplier += 0.25f;
+                    DamageMultiplier += 0.15f;
                     break;
                 case "fire_rate":
-                    FireRateMultiplier += 0.22f;
+                    FireRateMultiplier += 0.12f;
                     break;
                 case "spread_shot":
-                    ExtraSpreadStreams = Mathf.Min(3, ExtraSpreadStreams + 1);
+                    ExtraSpreadStreams = Mathf.Min(1, ExtraSpreadStreams + 1);
                     break;
                 case "attack_drone":
                     AddDrone();
                     break;
                 case "hull_repair":
-                    _health.Heal(45f, 40f);
+                    _health.Heal(35f, 25f);
                     break;
                 case "emp_haste":
-                    empCooldown = Mathf.Max(3.5f, empCooldown * 0.8f);
+                    empCooldown = Mathf.Max(4.0f, empCooldown * 0.85f);
                     break;
             }
         }

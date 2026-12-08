@@ -68,6 +68,8 @@ namespace SpaceShooter3D.UI
         private readonly Button[] _choiceButtons = new Button[3];
         private readonly TMP_Text[] _choiceTitles = new TMP_Text[3];
         private readonly TMP_Text[] _choiceDescs = new TMP_Text[3];
+        private Button _rerollBtn;
+        private bool _rerolledThisLevel;
 
         private PlayerShipController _player;
         private HealthComponent _playerHealth;
@@ -223,8 +225,9 @@ namespace SpaceShooter3D.UI
 
         private void OnXpChanged(int level, int cur, int req)
         {
-            if (_levelText != null) _levelText.text = $"LV {level}";
-            if (_xpBar != null) _xpBar.value = (float)cur / Mathf.Max(1, req);
+            bool capped = GameLoop.Instance != null && GameLoop.Instance.LevelUpsUsedThisMatch >= GameLoop.Instance.MaxLevelUpsPerMatch;
+            if (_levelText != null) _levelText.text = capped ? "MAX" : $"LV {level}";
+            if (_xpBar != null) _xpBar.value = capped ? 1f : (float)cur / Mathf.Max(1, req);
         }
 
         private void OnWaveChanged(int wave, int total)
@@ -269,6 +272,8 @@ namespace SpaceShooter3D.UI
             else if (state == RunState.LevelUp && _upgrades != null)
             {
                 SpaceAudio.Instance?.PlayLevelUp();
+                _rerolledThisLevel = false;
+                if (_rerollBtn != null) _rerollBtn.interactable = true;
                 _upgrades.RollChoices();
                 RefreshChoices();
             }
@@ -346,8 +351,13 @@ namespace SpaceShooter3D.UI
                 if (i < _upgrades.CurrentChoices.Count)
                 {
                     var opt = _upgrades.CurrentChoices[i];
-                    _choiceTitles[i].text = $"[{opt.rarity}] {opt.title}";
+                    _choiceTitles[i].text = $"[{opt.rarity}] {opt.title}  (LV {opt.currentStacks + 1}/{opt.maxStacks})";
                     _choiceDescs[i].text = opt.description;
+                    _choiceButtons[i].gameObject.SetActive(true);
+                }
+                else
+                {
+                    _choiceButtons[i].gameObject.SetActive(false);
                 }
             }
         }
@@ -375,16 +385,16 @@ namespace SpaceShooter3D.UI
             _shieldBar = CreateBar("ShieldBar", _topBar.transform, new Vector2(600, -35), new Vector2(360, 26), Palette.PlayerLaser);
             _shieldText = CreateLabel("ShieldText", _topBar.transform, new Vector2(975, -35), new Vector2(90, 32), "40", 24, Palette.UiText);
 
-            _levelText = CreateLabel("LevelText", _topBar.transform, new Vector2(30, -92), new Vector2(110, 34), "LV 1", 26, Palette.GoldAccent);
-            _xpBar = CreateBar("XpBar", _topBar.transform, new Vector2(145, -92), new Vector2(345, 22), Palette.XpGem);
+            _levelText = CreateLabel("LevelText", _topBar.transform, new Vector2(30, -95), new Vector2(95, 34), "LV 1", 24, Palette.GoldAccent);
+            _xpBar = CreateBar("XpBar", _topBar.transform, new Vector2(130, -95), new Vector2(240, 22), Palette.XpGem);
             bool showRoguelite = GameLoop.Instance != null && GameLoop.Instance.IsRogueliteEnabled;
             _levelText.gameObject.SetActive(showRoguelite);
             _xpBar.gameObject.SetActive(showRoguelite);
 
-            _timerText = CreateLabel("TimerText", _topBar.transform, new Vector2(30, -95), new Vector2(180, 42), "01:00", 36, Palette.PlayerLaser);
+            _timerText = CreateLabel("TimerText", _topBar.transform, new Vector2(435, -95), new Vector2(150, 42), "01:00", 34, Palette.PlayerLaser);
             _timerText.fontStyle = FontStyles.Bold;
-            _scoreText = CreateLabel("ScoreText", _topBar.transform, new Vector2(500, -95), new Vector2(260, 36), "★ 0", 28, Palette.GoldAccent);
-            _waveText = CreateLabel("WaveText", _topBar.transform, new Vector2(790, -95), new Vector2(260, 36), "WAVE 1/3", 26, Palette.UiText);
+            _scoreText = CreateLabel("ScoreText", _topBar.transform, new Vector2(615, -95), new Vector2(220, 36), "★ 0", 26, Palette.GoldAccent);
+            _waveText = CreateLabel("WaveText", _topBar.transform, new Vector2(855, -95), new Vector2(200, 36), "WAVE 1/3", 24, Palette.UiText);
 
             // Boss HP bar
             _bossBarRoot = CreatePanel("BossBarRoot", transform, new Vector2(0.15f, 1f), new Vector2(0.85f, 1f), new Vector2(0f, -215f), new Vector2(0f, -170f), new Color(0.15f, 0.04f, 0.12f, 0.85f));
@@ -464,10 +474,17 @@ namespace SpaceShooter3D.UI
                 _choiceButtons[i].onClick.AddListener(() => _upgrades?.Choose(idx));
             }
 
-            var rerollBtn = CreateButton("RerollBtn", _levelUpPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -390), new Vector2(360, 80), Palette.HullSecondary, out TMP_Text rerollLbl);
-            rerollLbl.text = "REROLL CHOICES";
-            rerollLbl.fontSize = 26;
-            rerollBtn.onClick.AddListener(() => { _upgrades?.RollChoices(); RefreshChoices(); });
+            _rerollBtn = CreateButton("RerollBtn", _levelUpPanel.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -390), new Vector2(380, 80), Palette.HullSecondary, out TMP_Text rerollLbl);
+            rerollLbl.text = "ĐỔI LỰA CHỌN (1 lần)";
+            rerollLbl.fontSize = 24;
+            _rerollBtn.onClick.AddListener(() =>
+            {
+                if (_rerolledThisLevel) return;
+                _rerolledThisLevel = true;
+                _rerollBtn.interactable = false;
+                _upgrades?.RollChoices();
+                RefreshChoices();
+            });
 
             // End Panel (Victory Celebration + Coin Rewards + Return to Home)
             _endPanel = CreatePanel("EndPanel", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.04f, 0.10f, 0.90f));

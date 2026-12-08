@@ -22,13 +22,16 @@ namespace SpaceShooter3D.Core
         public static GameLoop Instance { get; private set; }
 
         [Header("Run Config")]
-        [SerializeField] private bool enableInMatchRoguelite = false;
+        [SerializeField] private bool enableInMatchRoguelite = true;
+        [SerializeField] private int maxLevelUpsPerMatch = 2;
         [SerializeField] private float matchDurationSeconds = 60f;
         [SerializeField] private int victoryCoinBonus = 150;
-        [SerializeField] private int baseXpToLevel = 5;
-        [SerializeField] private int xpStepPerLevel = 4;
+        [SerializeField] private int baseXpToLevel = 8;
+        [SerializeField] private int xpStepPerLevel = 6;
 
         public bool IsRogueliteEnabled => enableInMatchRoguelite;
+        public int LevelUpsUsedThisMatch { get; private set; }
+        public int MaxLevelUpsPerMatch => maxLevelUpsPerMatch;
         public RunState State { get; private set; } = RunState.Ready;
         public int Score { get; private set; }
         public int MatchCoins { get; private set; }
@@ -93,6 +96,7 @@ namespace SpaceShooter3D.Core
             _rewardsGranted = false;
             Level = 1;
             CurrentXp = 0;
+            LevelUpsUsedThisMatch = 0;
             XpToNextLevel = baseXpToLevel;
             SurvivalTimeRemaining = matchDurationSeconds;
             WaveIndex = 0;
@@ -123,12 +127,14 @@ namespace SpaceShooter3D.Core
         {
             if (State != RunState.Running) return;
             if (!enableInMatchRoguelite) return;
+            if (LevelUpsUsedThisMatch >= maxLevelUpsPerMatch) return;
 
             CurrentXp += amount;
             if (CurrentXp >= XpToNextLevel)
             {
                 CurrentXp -= XpToNextLevel;
                 Level++;
+                LevelUpsUsedThisMatch++;
                 XpToNextLevel = baseXpToLevel + (Level - 1) * xpStepPerLevel;
                 XpChanged?.Invoke(Level, CurrentXp, XpToNextLevel);
                 Time.timeScale = 0f;
