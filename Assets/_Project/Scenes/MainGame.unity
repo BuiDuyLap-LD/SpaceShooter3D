@@ -532,6 +532,109 @@ MonoBehaviour:
   enemyBulletPrefab: {fileID: 370150455543555700, guid: 0d07f9ff773b2c842965d7c0c003b04b, type: 3}
   xpGemPrefab: {fileID: 7058254233311731043, guid: 4db00791c44bfa146ab46dc661091349, type: 3}
   coinPrefab: {fileID: 8036535901008657344, guid: f3267e426fa4ff549a187f067db3f723, type: 3}
+  stageLoadouts:
+  - stageName: AST-01 Earth Orbit
+    skyboxMaterial: {fileID: 0}
+    backdropPrefab: {fileID: 7884113514612861365, guid: 10b815c0e5246a3419b87cbada8dbfcd, type: 3}
+    difficultyScale: 1
+    bossPrefabs:
+    - {fileID: 7446634965756486372, guid: 4b238b6a5fce3944f98c570787c27964, type: 3}
+    - {fileID: 767897188109885642, guid: bb5e1befda641954e96a23fe47ff6db9, type: 3}
+    - {fileID: 2724753569025486528, guid: 661ece65b32cce449b01264cce3ebf8c, type: 3}
+    scoutVariants:
+    - {fileID: 4129601381691515531, guid: 4703eb5441c65ee4c9f3fd12df3eff2a, type: 3}
+    - {fileID: 7229313670797017408, guid: 6ae6b76aafa9a8445b8105254930c459, type: 3}
+    strikerVariants:
+    - {fileID: 382406626914637002, guid: 31c0a2b51d48481458c26e8867b7fdb9, type: 3}
+    - {fileID: 1312743772875231310, guid: 187a230cc6aabef4793c40e9e1cf202e, type: 3}
+    heavyVariants:
+    - {fileID: 5296687208110579667, guid: 5f9bd09a6660a204281a3bc5a4bd2fd8, type: 3}
+    - {fileID: 7085429644025925873, guid: 649818279c1bead46b7cfe6d8b509fb8, type: 3}
+  - stageName: AST-02 Green Nebula
+    skyboxMaterial: {fileID: 2100000, guid: 269967744bbed1849a317b8175dc3f43, type: 2}
+    backdropPrefab: {fileID: 8651605019204247723, guid: 0a56d224c6cedf347836f245f70c7417, type: 3}
+    difficultyScale: 1.15
+    bossPrefabs:
+    - {fileID: 49465944396272107, guid: a996a7af7939fa846910aec88d151189, type: 3}
+    - {fileID: 256828690687348258, guid: 3c44c8dfacecc6444a12a79ce668a66d, type: 3}
+    - {fileID: 7349354945398235126, guid: 6c88590530c1b3d45b6c344a27e82383, type: 3}
+    scoutVariants:
+    - {fileID: 7229313670797017408, guid: 6ae6b76aafa9a8445b8105254930c459, type: 3}
+    - {fileID: 1861032512576921972, guid: 00dd8e310bb622047b1d63b99cd174cb, type: 3}
+    strikerVariants:
+    - {fileID: 3618136688648250089, guid: f8bc123f48464dd42a3ebb4324ae510d, type: 3}
+    - {fileID: 1312743772875231310, guid: 187a230cc6aabef4793c40e9e1cf202e, type: 3}
+    heavyVariants:
+    - {fileID: 7085429644025925873, guid: 649818279c1bead46b7cfe6d8b509fb8, type: 3}
+    - {fileID: 9107027819509966134, guid: 34f8e2dea413de24c982dd14191f33a8, type: 3}
+  - stageName: AST-03 Purple Abyss
+    skyboxMaterial: {fileID: 2100000, guid: 246d4b1ad4a63004d8fcf3949494e5b3, type: 2}
+    backdropPrefab: {fileID: 7865577380274531824, guid: de017aa8e8c88404dbb2643c5e5a023e, type: 3}
+    difficultyScale: 1.3
+    bossPrefabs:
+    - {fileID: 9155214856904654219, guid: a4104d344054d7b4a84a8aeff1d0ff28, type: 3}
+    - {fileID: 8782637050472213034, guid: 5152c9a835f82184489043550efe08a3, type: 3}
+    - {fileID: 4886141632801890605, guid: 927a7cff1fc67cd4c8f4609d3768d174, type: 3}
+    scoutVariants:
+    - {fileID: 1861032512576921972, guid: 00dd8e310bb622047b1d63b99cd174cb, type: 3}
+    - {fileID: 4129601381691515531, guid: 4703eb5441c65ee4c9f3fd12df3eff2a, type: 3}
+    strikerVariants:
+    - {fileID: 3618136688648250089, guid: f8bc123f48464dd42a3ebb4324ae510d, type: 3}
+    - {fileID: 382406626914637002, guid: 31c0a2b51d48481458c26e8867b7fdb9, type: 3}
+    heavyVariants:
+    - {fileID: 9107027819509966134, guid: 34f8e2dea413de24c982dd14191f33a8, type: 3}
+    - {fileID: 7085429644025925873, guid: 649818279c1bead46b7cfe6d8b509fb8, type: 3}
+  - stageName: AST-04 Pink Sector
+    skyboxMaterial: {fileID: 2100000, guid: 9f69d571a9cb54943b5a80ccd6b19e96, type: 2}
+    backdropPrefab: {fileID: 3025730474239374751, guid: 797ebc958397e45418104b2ff86ef142, type: 3}
+    difficultyScale: 1.45
+    bossPrefabs:
+    - {fileID: 767897188109885642, guid: bb5e1befda641954e96a23fe47ff6db9, type: 3}
+    - {fileID: 7446634965756486372, guid: 4b238b6a5fce3944f98c570787c27964, type: 3}
+    - {fileID: 7349354945398235126, guid: 6c88590530c1b3d45b6c344a27e82383, type: 3}
+    scoutVariants:
+    - {fileID: 7229313670797017408, guid: 6ae6b76aafa9a8445b8105254930c459, type: 3}
+    - {fileID: 1861032512576921972, guid: 00dd8e310bb622047b1d63b99cd174cb, type: 3}
+    strikerVariants:
+    - {fileID: 1312743772875231310, guid: 187a230cc6aabef4793c40e9e1cf202e, type: 3}
+    - {fileID: 3618136688648250089, guid: f8bc123f48464dd42a3ebb4324ae510d, type: 3}
+    heavyVariants:
+    - {fileID: 7085429644025925873, guid: 649818279c1bead46b7cfe6d8b509fb8, type: 3}
+    - {fileID: 5296687208110579667, guid: 5f9bd09a6660a204281a3bc5a4bd2fd8, type: 3}
+  - stageName: AST-05 Iron Fortress
+    skyboxMaterial: {fileID: 2100000, guid: b13109bc4674dd24ebc04b7c12437ad6, type: 2}
+    backdropPrefab: {fileID: 7656403464605131579, guid: e893c24206a25ce4ea49539d9a530c11, type: 3}
+    difficultyScale: 1.65
+    bossPrefabs:
+    - {fileID: 256828690687348258, guid: 3c44c8dfacecc6444a12a79ce668a66d, type: 3}
+    - {fileID: 9155214856904654219, guid: a4104d344054d7b4a84a8aeff1d0ff28, type: 3}
+    - {fileID: 2724753569025486528, guid: 661ece65b32cce449b01264cce3ebf8c, type: 3}
+    scoutVariants:
+    - {fileID: 1861032512576921972, guid: 00dd8e310bb622047b1d63b99cd174cb, type: 3}
+    - {fileID: 7229313670797017408, guid: 6ae6b76aafa9a8445b8105254930c459, type: 3}
+    strikerVariants:
+    - {fileID: 3618136688648250089, guid: f8bc123f48464dd42a3ebb4324ae510d, type: 3}
+    - {fileID: 1312743772875231310, guid: 187a230cc6aabef4793c40e9e1cf202e, type: 3}
+    heavyVariants:
+    - {fileID: 9107027819509966134, guid: 34f8e2dea413de24c982dd14191f33a8, type: 3}
+    - {fileID: 7085429644025925873, guid: 649818279c1bead46b7cfe6d8b509fb8, type: 3}
+  - stageName: AST-06 Bastion Core
+    skyboxMaterial: {fileID: 2100000, guid: 95ebf50189f880e4aa17c4fdba9007aa, type: 2}
+    backdropPrefab: {fileID: 7764396252223728010, guid: f05cb314e2f54f04893c5586aed4faf1, type: 3}
+    difficultyScale: 1.9
+    bossPrefabs:
+    - {fileID: 8782637050472213034, guid: 5152c9a835f82184489043550efe08a3, type: 3}
+    - {fileID: 2724753569025486528, guid: 661ece65b32cce449b01264cce3ebf8c, type: 3}
+    - {fileID: 7349354945398235126, guid: 6c88590530c1b3d45b6c344a27e82383, type: 3}
+    scoutVariants:
+    - {fileID: 1861032512576921972, guid: 00dd8e310bb622047b1d63b99cd174cb, type: 3}
+    - {fileID: 7229313670797017408, guid: 6ae6b76aafa9a8445b8105254930c459, type: 3}
+    strikerVariants:
+    - {fileID: 3618136688648250089, guid: f8bc123f48464dd42a3ebb4324ae510d, type: 3}
+    - {fileID: 1312743772875231310, guid: 187a230cc6aabef4793c40e9e1cf202e, type: 3}
+    heavyVariants:
+    - {fileID: 9107027819509966134, guid: 34f8e2dea413de24c982dd14191f33a8, type: 3}
+    - {fileID: 7085429644025925873, guid: 649818279c1bead46b7cfe6d8b509fb8, type: 3}
 --- !u!114 &1262525071
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -556,6 +659,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9bebdb86b9db9764483ede5bfb82334b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpaceShooter3D.Core.SpaceAudio
+  menuBgmClip: {fileID: 8300000, guid: c2c8fd57f0e96774da0a99d9d8f1ad1c, type: 3}
+  combatBgmClip: {fileID: 8300000, guid: 6d06356036614de4aad3316278087f99, type: 3}
+  menuBgmVolume: 0.28
+  combatBgmVolume: 0.16
 --- !u!114 &1262525073
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -569,11 +676,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpaceShooter3D.Core.GameLoop
   enableInMatchRoguelite: 1
-  maxLevelUpsPerMatch: 2
-  matchDurationSeconds: 60
+  maxLevelUpsPerMatch: 4
+  matchDurationSeconds: 240
   victoryCoinBonus: 150
-  baseXpToLevel: 8
-  xpStepPerLevel: 6
+  baseXpToLevel: 10
+  xpStepPerLevel: 8
 --- !u!4 &1262525074
 Transform:
   m_ObjectHideFlags: 0

@@ -9,7 +9,15 @@ namespace SpaceShooter3D.Core
     {
         public static SpaceAudio Instance { get; private set; }
 
+        [Header("Background Music")]
+        [SerializeField] private AudioClip menuBgmClip;
+        [SerializeField] private AudioClip combatBgmClip;
+        [SerializeField] private float menuBgmVolume = 0.28f;
+        [SerializeField] private float combatBgmVolume = 0.16f;
+
         private AudioSource _source;
+        private AudioSource _bgmSource;
+        private bool _isCombatBgm;
         private AudioClip _laserClip;
         private AudioClip _hitClip;
         private AudioClip _explosionClip;
@@ -19,6 +27,40 @@ namespace SpaceShooter3D.Core
         private AudioClip _warningClip;
 
         private float _lastLaserTime;
+        private const string MutePrefKey = "SS3D_AudioMuted";
+
+        public bool IsMuted { get; private set; }
+
+        public void ToggleMute()
+        {
+            IsMuted = !IsMuted;
+            PlayerPrefs.SetInt(MutePrefKey, IsMuted ? 1 : 0);
+            PlayerPrefs.Save();
+            if (_source != null) _source.mute = IsMuted;
+            if (_bgmSource != null) _bgmSource.mute = IsMuted;
+        }
+
+        public void SetBgmClips(AudioClip menuClip, AudioClip combatClip)
+        {
+            menuBgmClip = menuClip;
+            combatBgmClip = combatClip;
+        }
+
+        public void SetCombatBgm(bool inCombat)
+        {
+            if (_bgmSource == null) return;
+            _isCombatBgm = inCombat;
+            AudioClip target = inCombat ? combatBgmClip : menuBgmClip;
+            float targetVol = inCombat ? combatBgmVolume : menuBgmVolume;
+
+            if (target == null) return;
+            if (_bgmSource.clip != target)
+            {
+                _bgmSource.clip = target;
+                _bgmSource.Play();
+            }
+            _bgmSource.volume = targetVol;
+        }
 
         private void Awake()
         {
@@ -28,9 +70,17 @@ namespace SpaceShooter3D.Core
                 return;
             }
             Instance = this;
+            IsMuted = PlayerPrefs.GetInt(MutePrefKey, 0) == 1;
             _source = gameObject.AddComponent<AudioSource>();
             _source.playOnAwake = false;
             _source.volume = 0.45f;
+            _source.mute = IsMuted;
+
+            _bgmSource = gameObject.AddComponent<AudioSource>();
+            _bgmSource.playOnAwake = false;
+            _bgmSource.loop = true;
+            _bgmSource.mute = IsMuted;
+            SetCombatBgm(false);
 
             _laserClip = BuildSweep("SFX_Laser", 0.08f, 880f, 320f, 0.16f);
             _hitClip = BuildSweep("SFX_Hit", 0.05f, 240f, 110f, 0.14f);

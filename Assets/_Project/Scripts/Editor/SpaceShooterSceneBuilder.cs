@@ -132,8 +132,8 @@ namespace SpaceShooter3D.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            StarSparrowIntegrator.Integrate();
-            Debug.Log("[SpaceShooter3D] BuildAll + StarSparrowIntegrator completed successfully.");
+            ContentIntegrationBuilder.BuildAllContent();
+            Debug.Log("[SpaceShooter3D] BuildAll + ContentIntegrationBuilder completed successfully.");
         }
 
         private static Material CreateMat(string path, Shader shader, Color color, bool emissive, float emissionIntensity = 1.5f)

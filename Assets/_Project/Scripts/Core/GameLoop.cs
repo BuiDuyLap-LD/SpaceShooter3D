@@ -23,11 +23,11 @@ namespace SpaceShooter3D.Core
 
         [Header("Run Config")]
         [SerializeField] private bool enableInMatchRoguelite = true;
-        [SerializeField] private int maxLevelUpsPerMatch = 2;
-        [SerializeField] private float matchDurationSeconds = 60f;
+        [SerializeField] private int maxLevelUpsPerMatch = 4;
+        [SerializeField] private float matchDurationSeconds = 240f;
         [SerializeField] private int victoryCoinBonus = 150;
-        [SerializeField] private int baseXpToLevel = 8;
-        [SerializeField] private int xpStepPerLevel = 6;
+        [SerializeField] private int baseXpToLevel = 10;
+        [SerializeField] private int xpStepPerLevel = 8;
 
         public bool IsRogueliteEnabled => enableInMatchRoguelite;
         public int LevelUpsUsedThisMatch { get; private set; }
@@ -36,6 +36,10 @@ namespace SpaceShooter3D.Core
         public int Score { get; private set; }
         public int MatchCoins { get; private set; }
         public int VictoryBonusAwarded { get; private set; }
+        public int StageGemsAwarded { get; private set; }
+        public int PlayerXpAwarded { get; private set; }
+        public int PlayerLevelsGained { get; private set; }
+        public int LevelUpGemsAwarded { get; private set; }
         public float SurvivalTimeRemaining { get; private set; }
         public float MatchDuration => matchDurationSeconds;
         public int Level { get; private set; } = 1;
@@ -44,6 +48,8 @@ namespace SpaceShooter3D.Core
         public int WaveIndex { get; private set; }
         public int TotalWaves { get; private set; } = 3;
         public bool BossActive { get; private set; }
+        public int ActiveBossTier { get; private set; }
+        public int MatchStars { get; private set; }
 
         public event Action<RunState> StateChanged;
         public event Action<int> ScoreChanged;
@@ -51,6 +57,7 @@ namespace SpaceShooter3D.Core
         public event Action<float> TimerChanged;
         public event Action<int, int, int> XpChanged; // level, current, required
         public event Action<int, int> WaveChanged;
+        public event Action<int> StarsChanged;
 
         private bool _rewardsGranted;
 
@@ -93,6 +100,10 @@ namespace SpaceShooter3D.Core
             Score = 0;
             MatchCoins = 0;
             VictoryBonusAwarded = 0;
+            StageGemsAwarded = 0;
+            PlayerXpAwarded = 0;
+            PlayerLevelsGained = 0;
+            LevelUpGemsAwarded = 0;
             _rewardsGranted = false;
             Level = 1;
             CurrentXp = 0;
@@ -101,12 +112,15 @@ namespace SpaceShooter3D.Core
             SurvivalTimeRemaining = matchDurationSeconds;
             WaveIndex = 0;
             BossActive = false;
+            ActiveBossTier = 0;
+            MatchStars = 0;
             Time.timeScale = 1f;
             SetState(RunState.Running);
             ScoreChanged?.Invoke(Score);
             MatchCoinsChanged?.Invoke(MatchCoins);
             TimerChanged?.Invoke(SurvivalTimeRemaining);
             XpChanged?.Invoke(Level, CurrentXp, XpToNextLevel);
+            StarsChanged?.Invoke(MatchStars);
         }
 
         public void AddMatchCoins(int amount)
@@ -151,11 +165,28 @@ namespace SpaceShooter3D.Core
             SetState(RunState.Running);
         }
 
-        public void SetWave(int wave, int total, bool isBoss = false)
+        public void SetWave(int wave, int total, bool isBoss = false, int bossTier = 0)
         {
             WaveIndex = wave;
             TotalWaves = total;
             BossActive = isBoss;
+            ActiveBossTier = isBoss ? bossTier : 0;
+            WaveChanged?.Invoke(WaveIndex, TotalWaves);
+        }
+
+        public void ClearActiveBoss()
+        {
+            BossActive = false;
+            ActiveBossTier = 0;
+            WaveChanged?.Invoke(WaveIndex, TotalWaves);
+        }
+
+        public void RegisterBossDefeated(int bossTier)
+        {
+            BossActive = false;
+            ActiveBossTier = 0;
+            MatchStars = Mathf.Clamp(Mathf.Max(MatchStars, bossTier), 0, 3);
+            StarsChanged?.Invoke(MatchStars);
             WaveChanged?.Invoke(WaveIndex, TotalWaves);
         }
 
@@ -183,12 +214,40 @@ namespace SpaceShooter3D.Core
         {
             if (_rewardsGranted) return;
             _rewardsGranted = true;
-            VictoryBonusAwarded = won ? victoryCoinBonus : 0;
-            PlayerProfile.AddCoins(MatchCoins + VictoryBonusAwarded);
+
+            int stageIdx = Mathf.Clamp(PlayerProfile.SelectedStage - 1, 0, PlayerProfile.CampaignStages.Length - 1);
+            CampaignStageInfo stageInfo = PlayerProfile.CampaignStages[stageIdx];
+
+            float coinMult = PlayerProfile.GetCoinRewardMultiplier();
+            VictoryBonusAwarded = won ? Mathf.RoundToInt(stageInfo.rewardCoins * coinMult) : 0;
+            int totalCoins = Mathf.RoundToInt(MatchCoins * coinMult) + VictoryBonusAwarded;
+            PlayerProfile.AddCoins(totalCoins);
+
+            StageGemsAwarded = won ? stageInfo.rewardGems : 0;
+            if (StageGemsAwarded > 0)
+                PlayerProfile.AddGems(StageGemsAwarded);
+
+            PlayerXpAwarded = (won ? 80 : 25) + Mathf.Clamp(Score / 25, 0, 120);
+            var (levelsGained, levelGems) = PlayerProfile.AddPlayerXp(PlayerXpAwarded);
+            PlayerLevelsGained = levelsGained;
+            LevelUpGemsAwarded = levelGems;
+
             if (won)
             {
-                PlayerProfile.MarkStageCompleted(PlayerProfile.SelectedStage, Score);
+                PlayerProfile.MarkStageCompleted(PlayerProfile.SelectedStage, Score, MatchStars);
             }
+        }
+
+        /// <summary>
+        /// Anti-inflation normalization: scales enemy/boss HP gently with player gear
+        /// (0.90x .. 1.85x) so upgrades feel rewarding without trivializing or breaking bosses.
+        /// </summary>
+        public float GetBalancedEnemyScale()
+        {
+            const float baseDps = 18f * 5.5f;
+            float playerDps = PlayerProfile.GetEffectiveDamage() * PlayerProfile.GetEffectiveFireRateDisplay();
+            float powerRatio = playerDps / Mathf.Max(1f, baseDps);
+            return Mathf.Clamp(Mathf.Lerp(1f, powerRatio, 0.45f), 0.90f, 1.85f);
         }
 
         public void RestartRun()
@@ -200,6 +259,10 @@ namespace SpaceShooter3D.Core
         private void SetState(RunState next)
         {
             State = next;
+            if (next == RunState.Running || next == RunState.LevelUp)
+                SpaceAudio.Instance?.SetCombatBgm(true);
+            else if (next == RunState.Ready)
+                SpaceAudio.Instance?.SetCombatBgm(false);
             StateChanged?.Invoke(next);
         }
     }

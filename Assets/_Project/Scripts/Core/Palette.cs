@@ -23,6 +23,8 @@ namespace SpaceShooter3D.Core
 
         public static readonly Color XpGem = Hex("#2EE68A");
         public static readonly Color GoldAccent = Hex("#FFD147");
+        public static readonly Color PurpleGem = Hex("#B86BFF");
+        public static readonly Color OrangeAccent = Hex("#FF9F43");
         public static readonly Color UiPanel = Hex("#10172B");
         public static readonly Color UiText = Hex("#F2F6FF");
 

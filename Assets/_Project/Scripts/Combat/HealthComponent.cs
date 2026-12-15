@@ -25,6 +25,14 @@ namespace SpaceShooter3D.Combat
         public event Action Died;
 
         private float _lastDamageTime = -99f;
+        private float _invulnerableUntil = -99f;
+
+        public bool IsInvulnerable => Time.time < _invulnerableUntil;
+
+        public void GrantInvulnerability(float seconds)
+        {
+            _invulnerableUntil = Mathf.Max(_invulnerableUntil, Time.time + Mathf.Max(0f, seconds));
+        }
 
         public void Configure(float hull, float shield = 0f)
         {
@@ -54,7 +62,7 @@ namespace SpaceShooter3D.Combat
 
         public void TakeDamage(float amount)
         {
-            if (IsDead || amount <= 0f) return;
+            if (IsDead || amount <= 0f || IsInvulnerable) return;
 
             _lastDamageTime = Time.time;
             float remaining = amount;

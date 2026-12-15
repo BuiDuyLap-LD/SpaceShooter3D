@@ -42,8 +42,9 @@ namespace SpaceShooter3D.Progression
 
             if (_player != null)
             {
+                float effectiveMagnet = magnetRadius * PlayerProfile.GetMagnetRangeMultiplier();
                 float dist = Vector3.Distance(transform.position, _player.position);
-                if (dist <= magnetRadius)
+                if (dist <= effectiveMagnet)
                 {
                     _currentPullSpeed = Mathf.MoveTowards(_currentPullSpeed, magnetMaxSpeed, 28f * Time.deltaTime);
                     Vector3 next = Vector3.MoveTowards(transform.position, _player.position, _currentPullSpeed * Time.deltaTime);

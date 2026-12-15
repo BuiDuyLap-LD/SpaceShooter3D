@@ -10,7 +10,7 @@ namespace SpaceShooter3D.VFX
     /// </summary>
     public class SpaceEnvironment : MonoBehaviour
     {
-        [SerializeField] private int starCount = 130;
+        [SerializeField] private int starCount = 220;
 
         private Transform[] _stars;
         private float[] _starSpeeds;
@@ -45,7 +45,7 @@ namespace SpaceShooter3D.VFX
 
                 float depth = Random.Range(-5.5f, -2.0f);
                 float scale = Random.Range(0.03f, 0.08f);
-                s.transform.position = new Vector3(Random.Range(-9.5f, 9.5f), depth, Random.Range(-12f, 14f));
+                s.transform.position = new Vector3(Random.Range(-24f, 24f), depth, Random.Range(-12f, 14f));
                 s.transform.localScale = new Vector3(scale, scale, scale * 2.8f);
 
                 var r = s.GetComponent<Renderer>();

@@ -26,6 +26,11 @@ namespace SpaceShooter3D.VFX
         private static bool _hasCamOrigin;
         private static float _shakeRemaining;
 
+        public void RefreshRenderers()
+        {
+            _renderers = GetComponentsInChildren<Renderer>(true);
+        }
+
         private void Awake()
         {
             _health = GetComponent<HealthComponent>();
